@@ -1,0 +1,21 @@
+# 第三方程序：体积大，各有自己的许可，按 README 的说明另行下载
+/mpv/
+/scrcpy/
+/ffmpeg/
+/vdd/
+
+# 本机的配置和状态（记的是自己家电视的地址、遥控器放在哪）
+/tvsync.cfg.json
+/gui.json
+/_tests/_gui_test.json
+/_tests/_live_gui.json
+
+# 自动生成的东西
+__pycache__/
+*.pyc
+/_tests/sync-test.mp4
+/_tests/sync-test-*.mp4
+/tvsync.log
+/tvsync.log.1
+/android-banner/build/
+/android-banner/debug.keystore

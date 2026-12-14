@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'v*']
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-android-banner:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 编译并签名电视顶部弹幕微应用 APK
+        run: bash android-banner/build.sh android-banner/build/tv-banner.apk
+
+      - name: 上传电视弹幕 APK 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-banner-apk
+          path: android-banner/build/tv-banner.apk
+          if-no-files-found: error
+
+  test-windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.13']
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 语法编译检查
+        run: python -m py_compile tvsync.py tvsync_gui.py tv_connector.py tvsync_display.py tvsync_cast.py _tests/unit_test.py _tests/sim.py
+
+      - name: 离线单元测试
+        run: python -X utf8 -m unittest _tests/unit_test.py -v
+
+      - name: 离线仿真回归（9 场景）
+        run: python -X utf8 _tests/sim.py

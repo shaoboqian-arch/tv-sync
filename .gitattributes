@@ -1,0 +1,8 @@
+# 文本文件在仓库里一律存成 LF，检出时按各平台的习惯；Windows 批处理和 PowerShell 脚本必须是 CRLF
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.mp4 binary
+*.apk binary
