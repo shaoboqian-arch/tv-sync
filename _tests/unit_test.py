@@ -373,6 +373,29 @@ class GuiPureLogicTests(unittest.TestCase):
                      'play_pause', 'vol_up', 'vol_down', 'vol_on', 'vol_mute'):
             self.assertTrue(tvsync_gui.icon_png(kind, 18, (240, 240, 245)).startswith(png_sig))
 
+    def test_liquid_glass_v31_formula_and_inset_surfaces(self):
+        png_sig = b'\x89PNG\r\n\x1a\n'
+        op_top = tvsync_gui.liquid_glass_shade_opacity(0.0)
+        op_black_end = tvsync_gui.liquid_glass_shade_opacity(0.36)
+        op_mid = tvsync_gui.liquid_glass_shade_opacity(0.60)
+        op_fade_end = tvsync_gui.liquid_glass_shade_opacity(0.86)
+        op_bot = tvsync_gui.liquid_glass_shade_opacity(1.0)
+        self.assertEqual(op_top, 1.0)
+        self.assertEqual(op_black_end, 1.0)
+        self.assertGreater(op_mid, 0.18)
+        self.assertLess(op_mid, 1.0)
+        self.assertAlmostEqual(op_fade_end, 0.18, places=4)
+        self.assertAlmostEqual(op_bot, 0.18, places=4)
+
+        hl_surf = tvsync_gui.surface_png(
+            120, 40, 14, 14, (255, 255, 255, 19),
+            top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13),
+        )
+        self.assertTrue(hl_surf.startswith(png_sig))
+        self.assertEqual(tvsync_gui.QUOTA_OK, '#73F94C')
+        self.assertEqual(tvsync_gui.QUOTA_WARN, '#FFCC00')
+        self.assertEqual(tvsync_gui.QUOTA_CRIT, '#FF453A')
+
     def test_gui_stream_and_virtual_bounds(self):
         q = queue.Queue()
         gs = tvsync_gui.GuiStream(q)
