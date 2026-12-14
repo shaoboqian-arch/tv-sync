@@ -57,11 +57,13 @@ DEFAULT_ARGS = dict(video=None, size='480x270', unmute=False, offset=None, tv=No
                     debug=False, exit_after=0, console=False)
 
 KEY = '#000000'  # 透明色：画成这个颜色的像素完全透明（只在遥控器四个圆角之外）
-TEXT, DIM, DIMMER = '#F3F3F5', '#A5A8B4', '#787D8C'
-ACCENT = '#6E9EFF'  # 正在进行的那一项：图标和它左侧的竖条
-RED, RED_LIGHT, RED_DIM = '#FF7B72', '#FFA49D', '#8A5F5B'  # 「停止」的文字：平时、按下、没有东西可停的时候
+TEXT, DIM, DIMMER = '#FFFFFF', '#999999', '#757575'  # 白阶文字：#FFF / white 60% / white 46%
+QUOTA_OK, QUOTA_WARN, QUOTA_CRIT = '#73F94C', '#FFCC00', '#FF453A'  # v3.1 三段语义风险色（Windows 默认）
+TRACK_COLOR = '#525252'  # 分段进度条余量段 white 32%
+ACCENT = QUOTA_OK  # 正在进行的状态竖条与自动锁步指示
+RED, RED_LIGHT, RED_DIM = QUOTA_CRIT, '#FF6E66', '#985855'  # 「停止」文字：危险红阶
 FAMILY = 'Microsoft YaHei UI'
-RIM = (0x52, 0x56, 0x66)  # 遥控器四周的扁平细边，轮廓干净利落
+RIM = (255, 255, 255)  # 液态玻璃边缘微折射高光基准
 
 
 def _rgb(name):
@@ -69,37 +71,57 @@ def _rgb(name):
     return tuple(int(name[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def _flat_style(normal_fill, normal_edge, pressed_fill, pressed_edge, disabled_fill, disabled_edge):
-    """扁平半透毛玻璃按键的三态配色 (填充 RGBA, 1px 边框 RGBA)。"""
+def _flat_style(normal_fill, normal_edge, pressed_fill, pressed_edge, disabled_fill, disabled_edge,
+                normal_top_hl=None, normal_bot_hl=None, pressed_top_hl=None, pressed_bot_hl=None,
+                disabled_top_hl=None, disabled_bot_hl=None):
+    """液态玻璃 / 纯平胶囊按键的三态配色 (填充 RGBA, 外边框 RGBA, 顶微高光 RGBA, 底微高光 RGBA)。"""
     return {
-        'normal': (normal_fill, normal_edge),
-        'pressed': (pressed_fill, pressed_edge),
-        'disabled': (disabled_fill, disabled_edge),
+        'normal': (normal_fill, normal_edge, normal_top_hl, normal_bot_hl),
+        'pressed': (pressed_fill, pressed_edge, pressed_top_hl, pressed_bot_hl),
+        'disabled': (disabled_fill, disabled_edge, disabled_top_hl, disabled_bot_hl),
     }
 
 
 STYLES = {
-    'plain': _flat_style((0x32, 0x34, 0x3E, 255), (0x4B, 0x4E, 0x5D, 255),
-                         (0x3F, 0x42, 0x50, 255), (0x62, 0x66, 0x78, 255),
-                         (0x28, 0x2A, 0x32, 255), (0x37, 0x3A, 0x46, 255)),
-    'pad': _flat_style((0x31, 0x33, 0x3D, 255), (0x48, 0x4C, 0x5A, 255),
-                       (0x3E, 0x41, 0x4E, 255), (0x5E, 0x63, 0x75, 255),
-                       (0x27, 0x29, 0x31, 255), (0x36, 0x39, 0x45, 255)),
-    'ghost': _flat_style((0x32, 0x34, 0x3E, 255), (0x4B, 0x4E, 0x5D, 255),
-                         (0x3F, 0x42, 0x50, 255), (0x62, 0x66, 0x78, 255),
-                         (0x28, 0x2A, 0x32, 255), (0x37, 0x3A, 0x46, 255)),
-    'primary': _flat_style((0x30, 0x3E, 0x5B, 255), (0x5E, 0x85, 0xCC, 255),
-                           (0x3B, 0x4D, 0x72, 255), (0x78, 0xA3, 0xEC, 255),
-                           (0x2B, 0x35, 0x49, 255), (0x45, 0x58, 0x7C, 255)),
-    'muted': _flat_style((0x4F, 0x2B, 0x36, 255), (0xBF, 0x5B, 0x71, 255),
-                         (0x60, 0x34, 0x41, 255), (0xDB, 0x6D, 0x85, 255),
-                         (0x3A, 0x25, 0x2C, 255), (0x6E, 0x3E, 0x4A, 255)),
-    'perf': _flat_style((0x42, 0x33, 0x1C, 255), (0xC9, 0x93, 0x2B, 255),
-                        (0x54, 0x41, 0x23, 255), (0xE5, 0xAA, 0x38, 255),
-                        (0x2D, 0x26, 0x1B, 255), (0x6E, 0x54, 0x28, 255)),
-    'danger': _flat_style((0x8B, 0x2B, 0x2B, 255), (0xD6, 0x5A, 0x5A, 255),
-                          (0x9E, 0x35, 0x35, 255), (0xE8, 0x70, 0x70, 255),
-                          (0x5C, 0x25, 0x25, 255), (0x7D, 0x3A, 0x3A, 255)),
+    # 纯平胶囊：常态 white 7% / hover white 16% / 无全周粗边框
+    'plain': _flat_style((255, 255, 255, 18), None,
+                         (255, 255, 255, 41), None,
+                         (255, 255, 255, 10), None),
+    # 播控格纯平胶囊：常态 white 7.5% + 顶白 12% 底白 5% 微高光 / 按下 white 16%
+    'pad': _flat_style((255, 255, 255, 19), None,
+                       (255, 255, 255, 41), None,
+                       (255, 255, 255, 10), None,
+                       normal_top_hl=(255, 255, 255, 31), normal_bot_hl=(255, 255, 255, 13),
+                       pressed_top_hl=(255, 255, 255, 56), pressed_bot_hl=(255, 255, 255, 22)),
+    # 清透玻璃胶囊按钮（顶栏 / 工具栏 .lg-chrome-btn）：white 5% + 顶 22% / 底 18% 微高光
+    'ghost': _flat_style((255, 255, 255, 13), None,
+                         (255, 255, 255, 41), None,
+                         (255, 255, 255, 8), None,
+                         normal_top_hl=(255, 255, 255, 56), normal_bot_hl=(255, 255, 255, 46),
+                         pressed_top_hl=(255, 255, 255, 72), pressed_bot_hl=(255, 255, 255, 46)),
+    # 主暂停/继续胶囊：高阶白玻璃（white 20% + 顶 30% 微高光，单色克制不添饱和蓝块）
+    'primary': _flat_style((255, 255, 255, 48), None,
+                           (255, 255, 255, 68), None,
+                           (255, 255, 255, 18), None,
+                           normal_top_hl=(255, 255, 255, 76), normal_bot_hl=(255, 255, 255, 26),
+                           pressed_top_hl=(255, 255, 255, 96), pressed_bot_hl=(255, 255, 255, 34)),
+    # 静音激活态：语义危险红 #FF453A
+    'muted': _flat_style((0xFF, 0x45, 0x3A, 56), None,
+                         (0xFF, 0x45, 0x3A, 82), None,
+                         (0xFF, 0x45, 0x3A, 32), None,
+                         normal_top_hl=(0xFF, 0x7A, 0x72, 160), normal_bot_hl=(0xFF, 0x45, 0x3A, 90),
+                         pressed_top_hl=(0xFF, 0x8F, 0x88, 185), pressed_bot_hl=(0xFF, 0x45, 0x3A, 110)),
+    # 性能模式激活态：语义预警黄 #FFCC00
+    'perf': _flat_style((0xFF, 0xCC, 0x00, 44), None,
+                        (0xFF, 0xCC, 0x00, 68), None,
+                        (0xFF, 0xCC, 0x00, 24), None,
+                        normal_top_hl=(0xFF, 0xD9, 0x4D, 150), normal_bot_hl=(0xFF, 0xCC, 0x00, 82),
+                        pressed_top_hl=(0xFF, 0xE2, 0x70, 175), pressed_bot_hl=(0xFF, 0xCC, 0x00, 100)),
+    # 关机两下确认：高警危险红 #FF453A
+    'danger': _flat_style((0xFF, 0x45, 0x3A, 128), None,
+                          (0xFF, 0x45, 0x3A, 165), None,
+                          (0xFF, 0x45, 0x3A, 72), None,
+                          normal_top_hl=(0xFF, 0x9E, 0x99, 200), normal_bot_hl=(0xFF, 0x45, 0x3A, 120)),
 }
 
 
@@ -207,12 +229,27 @@ def _blur(plane, w, h, r, passes=2):
     return plane
 
 
-def frost_photo(root, x, y, w, h):
-    """把屏幕上以 (x, y, w, h) 为中心的一块抓下来，模糊、压暗，做成磨砂玻璃底图。
+def liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18):
+    """《用量统计面板 · 设计语言拆解》v3.1：24 阶 smoothstep 上黑下透黑色遮罩不透明度。"""
+    y = min(max(float(y_norm), 0.0), 1.0)
+    d = min(max(float(degree), 0.2), 0.8)
+    fl = min(max(float(floor), 0.0), 0.55)
+    u = (0.8 - d) / 0.6
+    black_end = 0.06 + (u ** 1.35) * 0.64
+    fade_end = 0.68 + u * 0.30
+    exp = 2.0 - u * 0.6
+    if y <= black_end:
+        return 1.0
+    if y >= fade_end:
+        return fl
+    t = (y - black_end) / max(fade_end - black_end, 1e-6)
+    step_t = round(t * 23.0) / 23.0
+    s = step_t * step_t * (3.0 - 2.0 * step_t)
+    return fl + (1.0 - fl) * ((1.0 - s) ** exp)
 
-    调用前遥控器窗口必须是隐藏的，否则抓到的是它自己。做法：系统抓屏时顺便缩到 1/4，
-    在这个小尺寸上做模糊（很快），再整数倍放大回去（画面已经非常平滑，看不出像素块）。
-    """
+
+def frost_photo(root, x, y, w, h):
+    """把屏幕上以 (x, y, w, h) 为中心的一块抓下来，按 v3.1 液态玻璃公式生成上黑下透底图。"""
     EW, EH = w + 2 * FROST_PAD, h + 2 * FROST_PAD
     qw, qh = max(EW // 4, 1), max(EH // 4, 1)
     sdc = _user.GetDC(None)
@@ -239,46 +276,64 @@ def frost_photo(root, x, y, w, h):
     planes = []
     for c in (2, 1, 0):  # 屏幕是 BGR，PNG 要 RGB
         planes.append(bytearray(b''.join(buf[row * stride + c:row * stride + qw * 3:3] for row in range(qh))))
-    planes = [_blur(p, qw, qh, 3) for p in planes]
+    planes = [_blur(p, qw, qh, 4, passes=2) for p in planes]
 
-    bands = 24  # 分段压暗：上面稍亮、下面稍暗，有一点立体感；中间调再压一压，保证白字在什么背景上都看得清
-    for b in range(bands):
-        y0, y1 = qh * b // bands * qw, qh * (b + 1) // bands * qw
-        k, lift = 0.27 - 0.07 * b / (bands - 1), int(round(16 - 4 * b / (bands - 1)))
-        table = bytes(min(255, int(round(255 * ((v / 255) ** 1.5) * k)) + lift) for v in range(256))
-        for p in planes:
-            p[y0:y1] = p[y0:y1].translate(table)
-
+    # 按 24 阶 smoothstep 上黑下透叠加：顶部 0~36.9% 纯黑 #030303，底部平稳透出 18% 晕染下的背景色偏
+    pad_q = max(FROST_PAD / max(EH, 1), 0.0)
+    win_frac = max(h / max(EH, 1), 1e-4)
+    sat = 1.40
     rows = []
+    p_r, p_g, p_b = planes
     for row in range(qh):
+        y_norm = ((row + 0.5) / qh - pad_q) / win_frac
+        black_op = liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18)
+        bg_gain = (1.0 - black_op) * 0.58
+        base_v = 3.0 * black_op + 10.0 * (1.0 - black_op)
         rgba = bytearray(qw * 4)
-        for c in range(3):
-            rgba[c::4] = planes[c][row * qw:(row + 1) * qw]
-        rgba[3::4] = b'\xff' * qw
+        base_idx = row * qw
+        for col in range(qw):
+            r = p_r[base_idx + col]
+            g = p_g[base_idx + col]
+            b = p_b[base_idx + col]
+            luma = 0.299 * r + 0.587 * g + 0.114 * b
+            sr = min(max(luma + (r - luma) * sat, 0.0), 255.0)
+            sg = min(max(luma + (g - luma) * sat, 0.0), 255.0)
+            sb = min(max(luma + (b - luma) * sat, 0.0), 255.0)
+            rgba[col * 4] = min(255, int(round(base_v + sr * bg_gain)))
+            rgba[col * 4 + 1] = min(255, int(round(base_v + sg * bg_gain)))
+            rgba[col * 4 + 2] = min(255, int(round(base_v + sb * bg_gain)))
+            rgba[col * 4 + 3] = 255
         rows.append(bytes(rgba))
     photo = tk.PhotoImage(master=root, data=_png(qw, qh, rows), format='png')
     return photo.zoom(4, 4)
 
 
 def mask_png(w, h, radius):
-    """全尺寸的蒙版，叠在磨砂底图上面：圆角外是完全透明的，边上一圈细线，圆角处抗锯齿。"""
+    """全尺寸液态玻璃蒙版：圆角外全透明，取消四周粗边框，仅留顶/底极轻光学边缘折射。"""
     rows = []
     for y in range(h):
         qy = abs(y + 0.5 - h / 2) - (h / 2 - radius)
         ext = radius if qy <= 0 else max(radius * radius - qy * qy, 0.0) ** 0.5
-        half = w / 2 - radius + ext  # 与 shape_png 同一个公式：从两端圆弧的圆心起算
+        half = w / 2 - radius + ext
         xa, xb = max(w / 2 - half, 0.0), min(w / 2 + half, float(w))
         li, ri = int(xa), int(xb)
-        edge_l = bytes((RIM[0], RIM[1], RIM[2], round(255 * (0.4 + 0.6 * min(li + 1 - xa, 1)))))
-        if ri <= li:  # 这一行只有零点几个像素宽（最上面、最下面那一行）
+        # 顶缘微高光 20% -> 侧腰衰减至 4% -> 底缘微折射 11%
+        if y < radius:
+            rim_a = 12 + round(38 * (1.0 - y / max(radius, 1)))
+        elif y > h - radius:
+            rim_a = 12 + round(18 * (1.0 - (h - 1 - y) / max(radius, 1)))
+        else:
+            rim_a = 10
+        edge_l = bytes((RIM[0], RIM[1], RIM[2], round(rim_a * min(li + 1 - xa, 1.0))))
+        if ri <= li:
             row = (b'\x00\x00\x00\xff' * li
-                   + bytes((RIM[0], RIM[1], RIM[2], round(255 * max(xb - xa, 0))))
+                   + bytes((RIM[0], RIM[1], RIM[2], round(rim_a * max(xb - xa, 0.0))))
                    + b'\x00\x00\x00\xff' * (w - li - 1))
         else:
-            row = (b'\x00\x00\x00\xff' * li                        # 圆角外：透明色（完全透明）
-                   + edge_l                                       # 边上的一圈细线
-                   + b'\x00\x00\x00\x00' * (ri - li - 1)           # 里面：蒙版本身透明，露出底图
-                   + (bytes((RIM[0], RIM[1], RIM[2], round(255 * (0.4 + 0.6 * (xb - ri))))) if ri < w else b'')
+            row = (b'\x00\x00\x00\xff' * li
+                   + edge_l
+                   + b'\x00\x00\x00\x00' * (ri - li - 1)
+                   + (bytes((RIM[0], RIM[1], RIM[2], round(rim_a * (xb - ri)))) if ri < w else b'')
                    + b'\x00\x00\x00\xff' * (w - ri - 1 if ri < w else 0))
         assert len(row) == w * 4, (len(row), w * 4, xa, xb)
         rows.append(bytes(row))
@@ -299,36 +354,57 @@ def _corners(w, y, h, rt, rb):
     return dx, w - dx
 
 
-def _surface_rows(w, h, rt, rb, fill, edge=None):
-    """圆角色块的每一行。fill、edge 都是 (r, g, b, 透明度)；edge 是紧贴边缘的一圈细线（宽度 1 像素）。"""
+def _blend_rgba(base, over):
+    """将 over RGBA 覆盖到底色 base RGBA 上。"""
+    if over is None:
+        return base
+    br, bg, bb, ba = base
+    or_, og, ob, oa = over
+    t = oa / 255.0
+    return (
+        min(255, int(round(br * (1.0 - t) + or_ * t))),
+        min(255, int(round(bg * (1.0 - t) + og * t))),
+        min(255, int(round(bb * (1.0 - t) + ob * t))),
+        min(255, max(ba, oa)),
+    )
+
+
+def _surface_rows(w, h, rt, rb, fill, edge=None, top_hl=None, bot_hl=None):
+    """圆角色块的每一行。支持可选 edge（外圈细边）与顶/底 inset 微高光 top_hl / bot_hl。"""
     clear, rows = b'\x00\x00\x00\x00', []
     for y in range(h):
         xa, xb = _corners(w, y, h, rt, rb)
         li, ri = int(xa), int(xb)
-        re_, rc = (ri, xb - ri) if xb > ri else (ri - 1, 1.0)  # 右边界落在哪个像素上、盖住了多少
-        c = edge or fill
+        re_, rc = (ri, xb - ri) if xb > ri else (ri - 1, 1.0)
+        row_fill = fill
+        if y == 0 and top_hl is not None:
+            row_fill = _blend_rgba(row_fill, top_hl)
+        elif y == h - 1 and bot_hl is not None:
+            row_fill = _blend_rgba(row_fill, bot_hl)
+        c = edge or row_fill
         rows.append(clear * li
                     + bytes((c[0], c[1], c[2], round(c[3] * (li + 1 - xa))))
-                    + bytes(fill) * max(re_ - li - 1, 0)
+                    + bytes(row_fill) * max(re_ - li - 1, 0)
                     + (bytes((c[0], c[1], c[2], round(c[3] * rc))) if re_ > li else b'')
                     + clear * max(w - re_ - 1, 0))
     return rows
 
 
-def surface_png(w, h, rt, rb, fill, edge=None):
-    """带透明度的圆角色块（上、下圆角半径可以不同），边缘抗锯齿，可以带一圈细边。"""
+def surface_png(w, h, rt, rb, fill, edge=None, top_hl=None, bot_hl=None):
+    """带透明度的圆角色块（上、下圆角半径可以不同），支持顶/底微高光（border: 0）。"""
     w, h = max(int(w), 2), max(int(h), 2)
-    return _png(w, h, _surface_rows(w, h, rt, rb, fill, edge))
+    return _png(w, h, _surface_rows(w, h, rt, rb, fill, edge, top_hl=top_hl, bot_hl=bot_hl))
 
 
-def group_png(w, h, r, row_h, fill, edge, sep_x0, sep_x1, sep):
-    """分组列表的底：一块圆角玻璃，行与行之间一道很淡的分隔线。分隔线从文字处起、不到两头，看起来轻一些。"""
-    rows = _surface_rows(w, h, r, r, fill, edge)
-    for y in range(row_h - 1, h - 1, row_h):
-        row = bytearray(rows[y])
-        for x in range(sep_x0, min(sep_x1, len(row) // 4)):
-            row[4 * x:4 * x + 4] = bytes(sep)
-        rows[y] = bytes(row)
+def group_png(w, h, r, row_h, fill, edge, sep_x0, sep_x1, sep, top_hl=None, bot_hl=None):
+    """分组列表的底：v3.1 白阶玻璃卡（可设极淡分隔线，默认无内分割线）。"""
+    rows = _surface_rows(w, h, r, r, fill, edge, top_hl=top_hl, bot_hl=bot_hl)
+    if sep and len(sep) == 4 and sep[3] > 0:
+        for y in range(row_h - 1, h - 1, row_h):
+            row = bytearray(rows[y])
+            for x in range(sep_x0, min(sep_x1, len(row) // 4)):
+                row[4 * x:4 * x + 4] = bytes(sep)
+            rows[y] = bytes(row)
     return _png(w, h, rows)
 
 
@@ -475,17 +551,17 @@ class _Tooltip:
                 w.withdraw()
                 w.overrideredirect(True)
                 w.attributes('-topmost', True)
-                w.configure(bg='#3B4052')
-                inner = tk.Frame(w, bg='#181A22', padx=self.app.u(10), pady=self.app.u(8))
+                w.configure(bg='#3B3B3B')
+                inner = tk.Frame(w, bg='#2B2B2B', padx=self.app.u(11), pady=self.app.u(8))
                 inner.pack(padx=1, pady=1, fill='both', expand=True)
-                wrap_w = self.app.u(230)
-                self._title_lbl = tk.Label(inner, bg='#181A22', fg='#F3F3F5', font=self.app.f(11, True),
+                wrap_w = self.app.u(214)
+                self._title_lbl = tk.Label(inner, bg='#2B2B2B', fg='#FFFFFF', font=self.app.f(11, True),
                                            anchor='w', justify='left', wraplength=wrap_w)
                 self._title_lbl.pack(fill='x')
-                self._desc_lbl = tk.Label(inner, bg='#181A22', fg='#C5C9D6', font=self.app.f(10),
+                self._desc_lbl = tk.Label(inner, bg='#2B2B2B', fg='#B3B3B3', font=self.app.f(10),
                                           anchor='w', justify='left', wraplength=wrap_w)
                 self._desc_lbl.pack(fill='x', pady=(self.app.u(4), 0))
-                self._stat_lbl = tk.Label(inner, bg='#181A22', fg='#8AB4FF', font=self.app.f(9.5),
+                self._stat_lbl = tk.Label(inner, bg='#2B2B2B', fg=QUOTA_OK, font=self.app.f(9.5),
                                           anchor='w', justify='left', wraplength=wrap_w)
                 self._stat_lbl.pack(fill='x', pady=(self.app.u(5), 0))
             self._title_lbl.config(text=title)
@@ -779,7 +855,7 @@ class Row:
         if badge is not None:
             bw, bh = u(38), u(20)
             bx, by = x + w - pad - bw, y + (rh - bh) / 2
-            self._badge_img = tk.PhotoImage(data=surface_png(bw, bh, bh / 2, bh / 2, (255, 255, 255, 26)), format='png')
+            self._badge_img = tk.PhotoImage(data=surface_png(bw, bh, bh / 2, bh / 2, (255, 255, 255, 18)), format='png')
             self.badge_bg_iid = c.create_image(bx, by, anchor='nw', image=self._badge_img, tags=(tag,))
             self.badge_tid = c.create_text(bx + bw / 2, by + bh / 2, text=badge, fill=DIM, font=app.f(9.5), tags=(tag,))
         self._cbs = (self._down, self._up, self._enter, self._leave, self._right_click)  # Tk 对回调只持弱引用，自己留一份
@@ -1008,12 +1084,12 @@ class App:
         s, u, W = self.s, (lambda v: round(v * s)), None
         W = u(300)
         side, inner = u(18), u(300) - u(36)
-        self.W, self.radius = W, u(30)
+        self.W, self.radius = W, u(18)  # v3.1 Windows 浮窗统一圆角 --r-window: 18px
         self.inner = inner
         cv = self.cv = tk.Canvas(self.root, highlightthickness=0, bg=KEY)
         cv.pack()
-        # 底图先各占一个位置（磨砂底图在最底层，蒙版紧挨着它），布局算完后再换成真正的图
-        tiny = tk.PhotoImage(data=surface_png(4, 4, 2, 2, (0x22, 0x24, 0x2C, 255)), format='png')
+        # 底图先各占一个位置（液态玻璃底图在最底层，蒙版紧挨着它），布局算完后再换成真正的图
+        tiny = tk.PhotoImage(data=surface_png(4, 4, 2, 2, (3, 3, 3, 255)), format='png')
         self.frost = self.mask = tiny
         self.frost_iid = cv.create_image(0, 0, anchor='nw', image=tiny)
         self.mask_iid = cv.create_image(0, 0, anchor='nw', image=tiny)
@@ -1034,7 +1110,7 @@ class App:
         )
         self.power_key = Key(self, self.help_key.x - u(4) - u(50), y - u(1), u(50), row, row / 2, '关机',
                              self.power_press, 'ghost', self.f(10.5), on_menu=self._show_power_menu,
-                             tooltip=tip_power, allow_menu_disabled=True, dot_color='#FB7185')
+                             tooltip=tip_power, allow_menu_disabled=True, dot_color=QUOTA_CRIT)
         self.connect_btn = Key(self, self.power_key.x - u(4) - u(44), y - u(1), u(44), row, row / 2, '连接',
                                self.open_connector, 'ghost', self.f(10.5))
         y += self.f(15, True).metrics('linespace') + u(8)
@@ -1046,7 +1122,7 @@ class App:
         self.status_tid = cv.create_text(side, y, anchor='nw', fill=DIM, font=self.status_f, tags=('body',))
         y += self.status_f.metrics('linespace') + u(6)
 
-        # 按需显示的扁平带框定时胶囊条（设了定时才展开这 28px）
+        # 按需显示的纯平语义定时胶囊条（设了定时才展开这 28px）
         self._timer_bar_open = False
         self._timer_bar_h = u(28)
         self._timer_bar_y = y
@@ -1054,26 +1130,28 @@ class App:
         pill_w = (inner - u(6)) // 2
         self._timer_pill_w = pill_w
         self._imgs['pill_pause'] = tk.PhotoImage(
-            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0x42, 0x33, 0x1C, 255), (0xC9, 0x93, 0x2B, 255)),
+            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0xFF, 0xCC, 0x00, 32),
+                             top_hl=(0xFF, 0xD9, 0x4D, 110), bot_hl=(0xFF, 0xCC, 0x00, 55)),
             format='png',
         )
         self._imgs['pill_power'] = tk.PhotoImage(
-            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0x47, 0x26, 0x30, 255), (0xBF, 0x57, 0x6E, 255)),
+            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0xFF, 0x45, 0x3A, 34),
+                             top_hl=(0xFF, 0x7A, 0x72, 120), bot_hl=(0xFF, 0x45, 0x3A, 60)),
             format='png',
         )
         self._pause_pill = (
             cv.create_image(side, y, anchor='nw', image=self._imgs['pill_pause'], state='hidden', tags=('ptimer',)),
-            cv.create_text(side + u(10), y + pill_h / 2, anchor='w', fill='#FCD34D', font=self.f(9.5), text='',
+            cv.create_text(side + u(10), y + pill_h / 2, anchor='w', fill=QUOTA_WARN, font=self.f(9.5), text='',
                            state='hidden', tags=('ptimer_lbl',)),
-            cv.create_text(side + pill_w - u(9), y + pill_h / 2, anchor='e', fill='#FCD34D', font=self.f(10.5, True),
+            cv.create_text(side + pill_w - u(9), y + pill_h / 2, anchor='e', fill=QUOTA_WARN, font=self.f(10.5, True),
                            text='×', state='hidden', tags=('ptimer_cls',)),
         )
         px2 = side + pill_w + u(6)
         self._power_pill = (
             cv.create_image(px2, y, anchor='nw', image=self._imgs['pill_power'], state='hidden', tags=('wtimer',)),
-            cv.create_text(px2 + u(10), y + pill_h / 2, anchor='w', fill='#FDA4AF', font=self.f(9.5), text='',
+            cv.create_text(px2 + u(10), y + pill_h / 2, anchor='w', fill=QUOTA_CRIT, font=self.f(9.5), text='',
                            state='hidden', tags=('wtimer_lbl',)),
-            cv.create_text(px2 + pill_w - u(9), y + pill_h / 2, anchor='e', fill='#FDA4AF', font=self.f(10.5, True),
+            cv.create_text(px2 + pill_w - u(9), y + pill_h / 2, anchor='e', fill=QUOTA_CRIT, font=self.f(10.5, True),
                            text='×', state='hidden', tags=('wtimer_cls',)),
         )
         cv.tag_bind('ptimer_lbl', '<ButtonRelease-1>', lambda e: None if self.dragging else self._show_pause_menu(e))
@@ -1083,7 +1161,7 @@ class App:
         self._below_timer_start_iid = cv.find_all()[-1] + 1
         y += u(2)
 
-        # 现代极简播控舱（Layout A · 横排媒控）：上排 快退10秒 / 暂停继续 / 快进10秒；下排 静音 / 音量− / 刻度 / 音量＋
+        # 现代极简播控舱：上排 快退10秒 / 暂停继续 / 快进10秒；下排 静音 / 音量− / 6px 分段进度条 / 音量＋
         gap = u(7)
         h1, h2 = u(46), u(38)
         w_seek = u(54)
@@ -1092,7 +1170,7 @@ class App:
         self._deck_icons = {
             'seek_back': self._deck_icon_set('seek_back', ico_sz),
             'seek_fwd': self._deck_icon_set('seek_fwd', ico_sz),
-            'play_pause': self._deck_icon_set('play_pause', u(20), disabled_rgb=(0x94, 0x9F, 0xB8)),
+            'play_pause': self._deck_icon_set('play_pause', u(20), disabled_rgb=_rgb(DIMMER)),
             'vol_up': self._deck_icon_set('vol_up', u(18)),
             'vol_down': self._deck_icon_set('vol_down', u(18)),
         }
@@ -1118,7 +1196,7 @@ class App:
         )
         tip_mute = (
             '电视静音 / 取消静音',
-            '一键切换电视静音状态；静音时图标自动切为带叉喇叭并亮玫瑰红底色。',
+            '一键切换电视静音状态；静音时图标自动切为带叉喇叭并亮语义红光。',
             lambda: ('未启动模式' if not self._on else ('当前：已静音（再点一下取消）' if self._tv_muted
                      else '当前：声音开启（音量 %s）' % (self._vol if self._vol is not None else '—')))
         )
@@ -1139,7 +1217,7 @@ class App:
         self.pause_key = Key(self, side + w_seek + gap, y, w_pause, h1, u(14), '暂停\n继续',
                              lambda: self.send(' '), style='primary',
                              icon_images=self._deck_icons['play_pause'], on_menu=self._show_pause_menu,
-                             tooltip=tip_pause, allow_menu_disabled=True, dot_color='#FBBF24')
+                             tooltip=tip_pause, allow_menu_disabled=True, dot_color=QUOTA_WARN)
         self.seek_fwd_key = Key(self, side + w_seek + gap + w_pause + gap, y, w_seek, h1, u(13), '→ 10 秒',
                                 lambda: self.send('RIGHT'), style='pad',
                                 icon_images=self._deck_icons['seek_fwd'], sub_text='10',
@@ -1155,15 +1233,29 @@ class App:
                                 icon_images=self._deck_icons['vol_down'], tooltip=tip_vdown)
         mx = side + (w_btn + gap) * 2
         self._imgs['vol_capsule'] = tk.PhotoImage(
-            data=surface_png(w_meter, h2, u(12), u(12), (0x29, 0x2B, 0x34, 255), (0x3E, 0x41, 0x50, 255)), format='png'
+            data=surface_png(w_meter, h2, u(12), u(12), (255, 255, 255, 19),
+                             top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13)),
+            format='png',
         )
         cv.create_image(mx, y2, anchor='nw', image=self._imgs['vol_capsule'], tags=('body',))
-        bar_x0, bar_x1 = mx + u(10), mx + w_meter - u(40)
+        bar_x0, bar_x1 = mx + u(10), mx + w_meter - u(38)
         bar_y = y2 + h2 / 2
-        self._vol_bar_geom = (bar_x0, bar_y, max(u(16), bar_x1 - bar_x0))
-        cv.create_line(bar_x0, bar_y, bar_x1, bar_y, fill='#3A3D4B', width=u(5), capstyle='round', tags=('body',))
-        self._vol_fill_iid = cv.create_line(bar_x0, bar_y, bar_x0, bar_y, fill=ACCENT, width=u(5),
-                                            capstyle='round', state='hidden', tags=('body',))
+        bar_h = max(4, u(6))
+        bar_w = max(u(16), bar_x1 - bar_x0)
+        self._vol_bar_geom = (bar_x0, bar_y, bar_w)
+        self._vol_bar_h = bar_h
+        self._vol_bar_cache = None
+        self._vol_track_img = tk.PhotoImage(
+            data=surface_png(bar_w, bar_h, bar_h / 2, bar_h / 2, (255, 255, 255, 46)),
+            format='png',
+        )
+        self._vol_rest_img = self._vol_fill_img = None
+        self._vol_track_iid = cv.create_image(bar_x0, bar_y - bar_h / 2, anchor='nw',
+                                              image=self._vol_track_img, tags=('body',))
+        self._vol_rest_iid = cv.create_image(bar_x0, bar_y - bar_h / 2, anchor='nw',
+                                             image=self._vol_track_img, state='hidden', tags=('body',))
+        self._vol_fill_iid = cv.create_image(bar_x0, bar_y - bar_h / 2, anchor='nw',
+                                             image=self._vol_track_img, state='hidden', tags=('body',))
         self.vol_tid = cv.create_text(mx + w_meter - u(9), bar_y, anchor='e', fill=TEXT,
                                       font=self.f(11.5, True), text='—', tags=('body',))
         self.vol_up_key = Key(self, mx + w_meter + gap, y2, w_btn, h2, u(12), '音量\n＋',
@@ -1178,7 +1270,7 @@ class App:
         row = u(26)
         dsz = u(6)
         self.sync_dot_iid = cv.create_oval(side, y + (row - dsz) / 2, side + dsz, y + (row + dsz) / 2,
-                                           fill='#64748B', width=0, tags=('body',))
+                                           fill=TRACK_COLOR, width=0, tags=('body',))
         self.sync_badge_tid = cv.create_text(side + dsz + u(6), y + row / 2, anchor='w', fill=DIM,
                                              font=self.f(10.5), text='后台自动对齐', tags=('body',))
         kw2 = u(90)
@@ -1186,14 +1278,15 @@ class App:
                                    'ghost', self.f(10.5))
         y += row + u(8)
 
-        # 3 个极简模式入口（扁平玻璃卡片 + 30×30 图标徽章 + 极短标题）
+        # 3 个极简模式入口：v3.1 白阶玻璃卡（white 7.5%、r=14、无内部分割线、仅亮度区分层级）
         rh = u(44)
         pad, gr = u(12), u(14)
         gw, gh = inner, rh * 3
         white = (255, 255, 255)
         self._imgs['group'] = tk.PhotoImage(
-            data=group_png(gw, gh, gr, rh, (0x2A, 0x2C, 0x35, 255), (0x41, 0x44, 0x53, 255),
-                           pad + u(40), gw - pad, (0x3A, 0x3D, 0x4A, 255)),
+            data=group_png(gw, gh, gr, rh, (255, 255, 255, 19), None,
+                           pad + u(40), gw - pad, (255, 255, 255, 0),
+                           top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13)),
             format='png',
         )
         cv.create_image(side, y, anchor='nw', image=self._imgs['group'], tags=('body',))
@@ -1202,10 +1295,13 @@ class App:
                       for name, color in (('dim', DIM), ('text', TEXT), ('accent', ACCENT), ('dimmer', DIMMER))}
         tsz = u(30)
         self._tile_imgs = {
-            'normal': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (0x34, 0x37, 0x43, 255), (0x49, 0x4D, 0x5C, 255)), format='png'),
-            'hover': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (0x3F, 0x43, 0x51, 255), (0x5B, 0x60, 0x72, 255)), format='png'),
-            'active': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (0x32, 0x42, 0x62, 255), (0x62, 0x8A, 0xD4, 255)), format='png'),
-            'dim': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (0x2D, 0x2F, 0x39, 255), (0x3D, 0x40, 0x4E, 255)), format='png'),
+            'normal': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 20),
+                                                     top_hl=(255, 255, 255, 34), bot_hl=(255, 255, 255, 14)), format='png'),
+            'hover': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 41),
+                                                    top_hl=(255, 255, 255, 64), bot_hl=(255, 255, 255, 22)), format='png'),
+            'active': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (0x73, 0xF9, 0x4C, 34),
+                                                     top_hl=(0x73, 0xF9, 0x4C, 120), bot_hl=(0x73, 0xF9, 0x4C, 45)), format='png'),
+            'dim': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 10)), format='png'),
         }
         self.list_top, self.row_h, self.side = y, rh, side
 
@@ -1235,11 +1331,12 @@ class App:
             ('电视镜像', 'mirror', self.start_mirror, None, None, tip_mirror),
             ('电脑投屏', 'cast', self.open_cast_panel, self._show_cast_menu, cast_badge, tip_cast),
         )
+        alpha_map = {0: 0, 12: 36, 20: 41, 22: 48, 32: 51, 34: 56}
         for i, (title, kind, cmd, menu_cb, badge_txt, tip_spec) in enumerate(items):
-            hh = rh - (1 if i < len(items) - 1 else 0)  # 每行最下面 1 像素是分隔线：高亮不盖住它
-            overlays = {a: tk.PhotoImage(data=surface_png(gw, hh, gr if i == 0 else 0,
-                                                          gr if i == len(items) - 1 else 0, white + (a,)),
-                                         format='png') for a in (0, 12, 20, 22, 32, 34)}
+            hh = rh
+            overlays = {lvl: tk.PhotoImage(data=surface_png(gw, hh, gr if i == 0 else 0,
+                                                            gr if i == len(items) - 1 else 0, white + (a,)),
+                                           format='png') for lvl, a in alpha_map.items()}
             self.sources.append(Row(self, overlays, self.icons, side, y + i * rh, gw, rh, pad, title, None, kind, cmd,
                                     on_menu=menu_cb, badge=badge_txt, tooltip=tip_spec, tile_imgs=self._tile_imgs))
         self.cast_row = self.sources[2]
@@ -1260,14 +1357,16 @@ class App:
         self.bar_iid = cv.create_image(side + u(5), y, anchor='nw', image=self._imgs['bar'], state='hidden')
         y += gh + u(7)
 
-        # 停止：扁平玻璃底、红字
+        # 停止：白阶玻璃底（border: 0 + 微高光）、危险红字
         sh = u(30)
         stop_imgs = {
-            'normal': tk.PhotoImage(data=surface_png(inner, sh, u(10), u(10), (0x31, 0x33, 0x3D, 255), (0x4A, 0x4D, 0x5C, 255)), format='png'),
-            'pressed': tk.PhotoImage(data=surface_png(inner, sh, u(10), u(10), (0x3E, 0x41, 0x4F, 255), (0x62, 0x67, 0x7A, 255)), format='png'),
-            'disabled': tk.PhotoImage(data=surface_png(inner, sh, u(10), u(10), (0x27, 0x29, 0x31, 255), (0x37, 0x3A, 0x46, 255)), format='png'),
+            'normal': tk.PhotoImage(data=surface_png(inner, sh, u(12), u(12), (255, 255, 255, 19),
+                                                     top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13)), format='png'),
+            'pressed': tk.PhotoImage(data=surface_png(inner, sh, u(12), u(12), (255, 255, 255, 41),
+                                                      top_hl=(255, 255, 255, 56), bot_hl=(255, 255, 255, 22)), format='png'),
+            'disabled': tk.PhotoImage(data=surface_png(inner, sh, u(12), u(12), (255, 255, 255, 10)), format='png'),
         }
-        self.stop_btn = Key(self, side, y, inner, sh, u(10), '■  停止并结束', self.stop, fnt=self.f(12),
+        self.stop_btn = Key(self, side, y, inner, sh, u(12), '■  停止并结束', self.stop, fnt=self.f(12),
                             images=stop_imgs, fills={'normal': RED, 'pressed': RED_LIGHT, 'disabled': RED_DIM})
         self.controls.append(self.stop_btn)
         y += sh + u(8)
@@ -1329,8 +1428,8 @@ class App:
         self.H_expanded = self._footer_y_expanded + tail_h
         self.H = self.H_collapsed
         cv.config(width=W, height=self.H)
-        # 兜底底图：扁平深色圆角玻璃（#22242C）
-        self.frost = tk.PhotoImage(data=surface_png(W, self.H, self.radius, self.radius, (0x22, 0x24, 0x2C, 255)),
+        # 兜底底图：v3.1 经典深色实体底色 #030303（减少透明度或抓屏失败回落）
+        self.frost = tk.PhotoImage(data=surface_png(W, self.H, self.radius, self.radius, (3, 3, 3, 255)),
                                    format='png')
         cv.itemconfig(self.frost_iid, image=self.frost)
         # 蒙版：圆角外透明，四周一圈细线（见 mask_png）
@@ -1453,11 +1552,11 @@ class App:
         win = self.log_win = tk.Toplevel(self.root)
         win.title('使用说明与消息记录  V' + tvsync.__version__)
         win.geometry('640x560')
-        win.configure(bg='#1E1E22')
+        win.configure(bg='#0E0E10')
         scroll = tk.Scrollbar(win)
         scroll.pack(side='right', fill='y')
-        text = self.log_text = tk.Text(win, wrap='word', state='disabled', relief='flat', bg='#1E1E22', fg='#E8E8EC',
-                                       insertbackground='#E8E8EC', font=self.f(10.5), padx=14, pady=10,
+        text = self.log_text = tk.Text(win, wrap='word', state='disabled', relief='flat', bg='#0E0E10', fg='#FFFFFF',
+                                       insertbackground='#FFFFFF', font=self.f(10.5), padx=14, pady=10,
                                        yscrollcommand=scroll.set)
         text.pack(side='left', fill='both', expand=True)
         scroll.config(command=text.yview)
@@ -1495,7 +1594,7 @@ class App:
         self.sound_btn.config(text='小窗声音：开' if not self.muted else '小窗声音：关')
         if hasattr(self, 'sync_dot_iid'):
             syncing = bool(on and self.active_row == 0)
-            self.cv.itemconfig(self.sync_dot_iid, fill='#34D399' if syncing else '#64748B')
+            self.cv.itemconfig(self.sync_dot_iid, fill=QUOTA_OK if syncing else TRACK_COLOR)
             self.cv.itemconfig(self.sync_badge_tid, text='自动锁步中' if syncing else '后台自动对齐')
         self._render_vol_bar()
 
@@ -1539,7 +1638,7 @@ class App:
         self.cv.coords(self.all_msg_tid, self.W - self.side, fy)
         self.H = self.H_expanded if self.nav_open else self.H_collapsed
         self.cv.config(height=self.H)
-        self.frost = tk.PhotoImage(data=surface_png(self.W, self.H, self.radius, self.radius, (0x22, 0x24, 0x2C, 255)),
+        self.frost = tk.PhotoImage(data=surface_png(self.W, self.H, self.radius, self.radius, (3, 3, 3, 255)),
                                    format='png')
         self.cv.itemconfig(self.frost_iid, image=self.frost)
         self.mask = tk.PhotoImage(data=mask_png(self.W, self.H, self.radius), format='png')
@@ -1577,10 +1676,10 @@ class App:
         win = self.settings_win = tk.Toplevel(self.root)
         win.title('设置  V' + tvsync.__version__)
         win.geometry('520x620')
-        win.configure(bg='#1E1E22')
+        win.configure(bg='#0E0E10')
 
         cfg = tvsync.load_cfg()
-        bg, fg, dim, card, acc = '#1E1E22', '#F3F3F5', '#A8A8B0', '#2A2A30', '#6E9EFF'
+        bg, fg, dim, card, acc = '#0E0E10', '#FFFFFF', '#999999', '#1E1E21', '#FFFFFF'
         f_title = self.f(12, True)
         f_body = self.f(10.5)
 
@@ -1589,8 +1688,8 @@ class App:
 
         # ---- 1. 电视设备与手动 IP ----
         tk.Label(wrap, text='电视设备与连接兜底', bg=bg, fg=fg, font=f_title, anchor='w').pack(fill='x')
-        dev_box = tk.Listbox(wrap, height=4, bg=card, fg=fg, selectbackground=acc, selectforeground='#111',
-                             relief='flat', highlightthickness=1, highlightbackground='#3A3A42', font=f_body)
+        dev_box = tk.Listbox(wrap, height=4, bg=card, fg=fg, selectbackground='#38383C', selectforeground='#FFFFFF',
+                             relief='flat', highlightthickness=1, highlightbackground='#3B3B3B', font=f_body)
         dev_box.pack(fill='x', pady=(6, 6))
         devs_holder = {'list': []}
 
@@ -1847,9 +1946,9 @@ class App:
         win = self.banner_win = tk.Toplevel(self.root)
         win.title('电视顶部滚动弹幕  V' + tvsync.__version__)
         win.geometry('500x380')
-        win.configure(bg='#1E1E22')
+        win.configure(bg='#0E0E10')
 
-        bg, fg, dim, card = '#1E1E22', '#F3F3F5', '#A8A8B0', '#2A2A30'
+        bg, fg, dim, card = '#0E0E10', '#FFFFFF', '#999999', '#1E1E21'
         f_title = self.f(12, True)
         f_body = self.f(10.5)
         cfg = tvsync.load_cfg()
@@ -1958,7 +2057,7 @@ class App:
 
         btn_row = tk.Frame(wrap, bg=bg)
         btn_row.pack(fill='x', pady=(10, 6))
-        tk.Button(btn_row, text='发送到电视顶部', command=_send_text, bg='#4668B8', fg='#FFFFFF', relief='flat',
+        tk.Button(btn_row, text='发送到电视顶部', command=_send_text, bg='#FFFFFF', fg='#000000', relief='flat',
                   padx=14, pady=5, font=f_body).pack(side='left')
         tk.Button(btn_row, text='清除电视弹幕', command=_clear_banner, bg=card, fg=fg, relief='flat',
                   padx=12, pady=5, font=f_body).pack(side='left', padx=(8, 0))
@@ -1979,8 +2078,8 @@ class App:
     # ---------- 定时暂停 / 定时关机 ----------
     def _popup_menu(self, event, entries):
         self.tooltip.hide()
-        m = tk.Menu(self.root, tearoff=0, bg='#2A2A30', fg='#F3F3F5',
-                    activebackground='#4668B8', activeforeground='#FFFFFF', font=self.f(10.5))
+        m = tk.Menu(self.root, tearoff=0, bg='#2B2B2B', fg='#FFFFFF',
+                    activebackground='#424242', activeforeground='#FFFFFF', font=self.f(10.5))
         for item in entries:
             if item is None:
                 m.add_separator()
@@ -2149,7 +2248,8 @@ class App:
             if iid >= self._below_timer_start_iid:
                 self.cv.move(iid, 0, dy)
         for w in (self.controls + self.sources + self.nav_keys +
-                  [self.prev_btn, self.next_btn, self.banner_btn, self.nav_btn, self.settings_btn]):
+                  [self.prev_btn, self.next_btn, self.banner_btn, self.nav_btn, self.settings_btn] +
+                  ([self.perf_btn] if hasattr(self, 'perf_btn') else [])):
             w.y += dy
         self.list_top += dy
         self._footer_y_collapsed += dy
@@ -2161,7 +2261,7 @@ class App:
         self.H = self.H_expanded if self.nav_open else self.H_collapsed
         self.cv.config(height=self.H)
         self.frost = tk.PhotoImage(
-            data=surface_png(self.W, self.H, self.radius, self.radius, (0x22, 0x24, 0x2C, 255)), format='png'
+            data=surface_png(self.W, self.H, self.radius, self.radius, (3, 3, 3, 255)), format='png'
         )
         self.cv.itemconfig(self.frost_iid, image=self.frost)
         self.mask = tk.PhotoImage(data=mask_png(self.W, self.H, self.radius), format='png')
@@ -2221,7 +2321,7 @@ class App:
         if hasattr(self, 'status_tid'):
             has_pow = self.power_timer_at is not None or self.power_after_ep
             has_pau = self.pause_timer_at is not None or self.pause_after_ep
-            self.cv.itemconfig(self.status_tid, fill='#FDA4AF' if has_pow else '#FCD34D' if has_pau else DIM)
+            self.cv.itemconfig(self.status_tid, fill=QUOTA_CRIT if has_pow else QUOTA_WARN if has_pau else DIM)
         if hasattr(self, '_update_timer_dots'):
             self._update_timer_dots()
         if hasattr(self, '_render_timer_pills'):
@@ -2237,16 +2337,52 @@ class App:
             self.cv.itemconfig(self.bar_iid, state='hidden')
 
     def _render_vol_bar(self):
+        """渲染 6px 分段式音量进度条（已用段 #73F94C/#FF453A + 1px 间隔 + 余量段 #525252）。"""
         if not hasattr(self, '_vol_fill_iid'):
             return
         x0, y0, tw = self._vol_bar_geom
-        if not self._on or self._tv_muted or self._vol is None or self._vol <= 0:
+        bh = getattr(self, '_vol_bar_h', max(4, self.u(6)))
+        by = y0 - bh / 2
+        gap = max(1, self.u(1))
+        seg_r = min(bh / 2, max(1.0, self.u(1.5)))
+        if not self._on or self._vol is None:
+            self.cv.itemconfig(self._vol_track_iid, state='normal')
             self.cv.itemconfig(self._vol_fill_iid, state='hidden')
+            self.cv.itemconfig(self._vol_rest_iid, state='hidden')
             return
-        pct = max(0.0, min(1.0, float(self._vol) / 100.0))
-        x1 = x0 + max(self.u(4), round(tw * pct))
-        self.cv.coords(self._vol_fill_iid, x0, y0, x1, y0)
-        self.cv.itemconfig(self._vol_fill_iid, state='normal')
+        pct = 0.0 if self._tv_muted else max(0.0, min(1.0, float(self._vol) / 100.0))
+        fill_rgb = _rgb(QUOTA_CRIT if self._tv_muted else QUOTA_OK)
+        fill_w = 0 if pct <= 0.0 else max(self.u(6), round(tw * pct))
+        if fill_w >= tw - gap - self.u(4):
+            fill_w = tw
+        rest_w = max(0, tw - fill_w - (gap if fill_w > 0 else 0))
+        cache_key = (tw, bh, fill_w, rest_w, fill_rgb)
+        if getattr(self, '_vol_bar_cache', None) != cache_key:
+            self._vol_bar_cache = cache_key
+            if fill_w > 0:
+                r_use = bh / 2 if rest_w == 0 else seg_r
+                self._vol_fill_img = tk.PhotoImage(
+                    data=surface_png(fill_w, bh, r_use, r_use, fill_rgb + (255,)),
+                    format='png',
+                )
+            if rest_w > 0:
+                r_use = bh / 2 if fill_w == 0 else seg_r
+                self._vol_rest_img = tk.PhotoImage(
+                    data=surface_png(rest_w, bh, r_use, r_use, _rgb(TRACK_COLOR) + (255,)),
+                    format='png',
+                )
+        self.cv.itemconfig(self._vol_track_iid, state='hidden')
+        if fill_w > 0:
+            self.cv.coords(self._vol_fill_iid, x0, by)
+            self.cv.itemconfig(self._vol_fill_iid, image=self._vol_fill_img, state='normal')
+        else:
+            self.cv.itemconfig(self._vol_fill_iid, state='hidden')
+        if rest_w > 0:
+            rx = x0 + (fill_w + gap if fill_w > 0 else 0)
+            self.cv.coords(self._vol_rest_iid, rx, by)
+            self.cv.itemconfig(self._vol_rest_iid, image=self._vol_rest_img, state='normal')
+        else:
+            self.cv.itemconfig(self._vol_rest_iid, state='hidden')
 
     def _set_tv_muted(self, muted):
         self._tv_muted = bool(muted)
@@ -2488,8 +2624,8 @@ class App:
         win = self.connect_win = tk.Toplevel(self.root)
         win.title('电视连接中心  V' + tvsync.__version__)
         win.geometry('580x620')
-        win.configure(bg='#1E1E22')
-        bg, fg, dim, card, acc = '#1E1E22', '#F3F3F5', '#A8A8B0', '#2A2A30', '#6E9EFF'
+        win.configure(bg='#0E0E10')
+        bg, fg, dim, card, acc = '#0E0E10', '#FFFFFF', '#999999', '#1E1E21', '#FFFFFF'
         f_title = self.f(12, True)
         f_body = self.f(10.5)
         wrap = tk.Frame(win, bg=bg, padx=16, pady=12)
@@ -2570,8 +2706,8 @@ class App:
 
         # 同网段扫描列表
         tk.Label(wrap, text='同网段电视列表', bg=bg, fg=fg, font=f_title, anchor='w').pack(fill='x')
-        dev_list = tk.Listbox(wrap, height=6, bg=card, fg=fg, selectbackground=acc, selectforeground='#111',
-                              relief='flat', highlightthickness=1, highlightbackground='#3A3A42', font=f_body)
+        dev_list = tk.Listbox(wrap, height=6, bg=card, fg=fg, selectbackground='#38383C', selectforeground='#FFFFFF',
+                              relief='flat', highlightthickness=1, highlightbackground='#3B3B3B', font=f_body)
         dev_list.pack(fill='both', expand=True, pady=(4, 6))
 
         def _refresh_list(devs=None, select_ip=None):
@@ -2761,10 +2897,10 @@ class App:
                     value=k,
                     variable=var,
                     bg=bg,
-                    fg='#FCD34D' if prefix else fg,
+                    fg=QUOTA_WARN if prefix else fg,
                     selectcolor=card,
                     activebackground=bg,
-                    activeforeground='#FCD34D' if prefix else fg,
+                    activeforeground=QUOTA_WARN if prefix else fg,
                     font=font,
                     **kw,
                 ).pack(side='left', padx=(0, 10))
@@ -2804,8 +2940,8 @@ class App:
         win = self.cast_win = tk.Toplevel(self.root)
         win.title('电脑投到电视（复制屏 / 扩展屏）')
         win.geometry('500x460')
-        win.configure(bg='#1E1E22')
-        bg, fg, dim, card, acc = '#1E1E22', '#F3F3F5', '#A8A8B0', '#2A2A30', '#6E9EFF'
+        win.configure(bg='#0E0E10')
+        bg, fg, dim, card, acc = '#0E0E10', '#FFFFFF', '#999999', '#1E1E21', '#FFFFFF'
         f_title = self.f(12, True)
         f_body = self.f(10.5)
 
