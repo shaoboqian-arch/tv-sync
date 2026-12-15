@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="four-piece-generator" content="fde-four-piece-v1">
 <title>电视同步小窗（tv-sync） · 项目结构介绍</title>
 <style>
 :root {
@@ -63,11 +64,13 @@ html, body {
   color: var(--t1);
   font-family: var(--font);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
 }
 .num, .mono { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); font-size: 12px; }
+a { color: var(--info); text-decoration: none; }
+a:hover { text-decoration: underline; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 22px 52px; }
 .topbar {
   display: flex;
@@ -91,8 +94,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .b-info { background: var(--info-bg); color: var(--info); }
 .b-ok { background: var(--ok-bg); color: var(--ok); }
 .b-warn { background: var(--warn-bg); color: var(--warn); }
+.b-muted { background: var(--pill); color: var(--t2); }
 .subtitle { margin-top: 6px; color: var(--t2); font-size: 13px; max-width: 780px; }
-.btn {
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nav-link, .btn {
   appearance: none;
   border: 1px solid var(--line);
   background: var(--pill);
@@ -102,13 +107,15 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
   font-size: 12px;
   font-family: var(--font);
   cursor: pointer;
+  text-decoration: none;
   transition: background 0.16s var(--ease), transform 0.12s var(--ease);
 }
-.btn:hover { background: var(--card-hover); }
+.nav-link:hover, .btn:hover { background: var(--card-hover); text-decoration: none; }
+.nav-link.is-cur { background: var(--info-bg); color: var(--info); border-color: transparent; font-weight: 600; }
 .btn:active { transform: scale(0.98); }
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 10px;
   margin-bottom: 18px;
 }
@@ -121,7 +128,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
   box-shadow: var(--shadow);
 }
 .kpi-k { color: var(--t3); font-size: 11px; margin-bottom: 4px; }
-.kpi-v { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.kpi-v { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; word-break: break-word; }
 .section {
   background: var(--panel);
   border-radius: var(--r-card);
@@ -137,21 +144,24 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-.flow-grid {
+.prose p { margin: 0 0 8px; color: var(--t2); }
+.prose p:last-child { margin-bottom: 0; }
+.cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
 }
-.flow-card {
+.sub-card {
   background: var(--card);
   border-radius: var(--r-sm);
   padding: 12px 14px;
   border-top: 0.5px solid var(--rim-top);
   border-bottom: 0.5px solid var(--rim-bot);
 }
-.flow-step { font-size: 11px; font-weight: 600; color: var(--info); margin-bottom: 4px; }
-.flow-title { font-weight: 600; margin-bottom: 4px; }
-.flow-desc { color: var(--t2); font-size: 12px; }
+.sub-card h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--t1); }
+.sub-card ul { margin: 0; padding-left: 16px; color: var(--t2); font-size: 12px; }
+.sub-card li { margin: 3px 0; }
+.sub-card p { margin: 0; color: var(--t2); font-size: 12px; }
 pre.tree, pre.cmd {
   margin: 0;
   padding: 14px 16px;
@@ -164,8 +174,10 @@ pre.tree, pre.cmd {
   overflow-x: auto;
   color: var(--t1);
 }
+.cmd-block + .cmd-block { margin-top: 10px; }
+.cmd-label { font-size: 11px; color: var(--t3); margin-bottom: 4px; font-weight: 600; }
 .tbl-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; min-width: 560px; }
+table { width: 100%; border-collapse: collapse; min-width: 520px; }
 th {
   text-align: left;
   font-size: 11px;
@@ -182,10 +194,55 @@ td {
   color: var(--t2);
 }
 tr:last-child td { border-bottom: none; }
-td.mod { font-family: var(--mono); font-size: 12px; color: var(--t1); white-space: nowrap; }
+td.k-col { font-weight: 600; color: var(--t1); white-space: nowrap; }
+td.mono { font-family: var(--mono); font-size: 12px; color: var(--t1); white-space: nowrap; }
 ul.rules { margin: 0; padding-left: 18px; color: var(--t2); }
 ul.rules li { margin: 5px 0; }
+.notice {
+  background: var(--warn-bg);
+  color: var(--t1);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.notice b { color: var(--warn); }
+details.month-group {
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+}
+details.month-group summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--t1);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.commit-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.commit-row {
+  display: grid;
+  grid-template-columns: 88px 74px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.commit-row:first-child { border-top: none; padding-top: 0; }
+.c-date { font-family: var(--mono); color: var(--t3); font-variant-numeric: tabular-nums; }
+.c-hash { font-family: var(--mono); color: var(--info); font-variant-numeric: tabular-nums; }
+.c-msg { color: var(--t2); word-break: break-word; }
 .foot { margin-top: 16px; color: var(--t3); font-size: 11px; text-align: right; }
+@media (max-width: 640px) {
+  .commit-row { grid-template-columns: 1fr; gap: 2px; }
+}
 </style>
 </head>
 <body>
@@ -193,91 +250,50 @@ ul.rules li { margin: 5px 0; }
   <header class="topbar">
     <div>
       <div class="title-row">
-        <h1>电视同步小窗（tv-sync）</h1>
+        <h1>电视同步小窗（tv-sync） · 项目结构介绍</h1>
         <span class="badge b-info">#19</span>
         <span class="badge b-ok">V1.5.3</span>
-        <span class="badge b-ok">MIT 开源</span>
+        <span class="badge b-ok">公开</span>
       </div>
-      <div class="subtitle">电脑小窗与电视同步跟播的跨屏协同工具及液态玻璃中文小遥控器，支持 DLNA 投播、scrcpy 镜像、电脑投屏与顶部弹幕。</div>
+      <div class="subtitle">让家里的电视播放视频，同时电脑上有个小窗和它同步；也是一个能真正控制电视的中文小遥控器。</div>
     </div>
-    <button type="button" class="btn" id="themeBtn">切换主题</button>
+    <nav class="actions" aria-label="四件套导航">
+      <a href="项目结构介绍.html" class="nav-link is-cur">项目结构介绍</a>
+      <a href="更新日志.html" class="nav-link">更新日志</a>
+      <a href="README.md" class="nav-link">README.md</a>
+      <button type="button" class="btn" id="themeBtn">切换主题</button>
+    </nav>
   </header>
 
-  <section class="kpi-grid"><div class="kpi"><div class="kpi-k">核心 Python 模块</div><div class="kpi-v">5 个主模块</div></div>
-    <div class="kpi"><div class="kpi-k">电脑投屏最高档</div><div class="kpi-v">4K60 HEVC</div></div>
-    <div class="kpi"><div class="kpi-k">伴侣微应用</div><div class="kpi-v">tv-banner.apk</div></div>
-    <div class="kpi"><div class="kpi-k">离线仿真测试</div><div class="kpi-v">39 单测 + 9 场景</div></div></section>
-
-  <section class="section">
-    <h2>架构分层与核心链路</h2>
-    <div class="flow-grid"><div class="flow-card"><div class="flow-step">01 设备发现与连接</div><div class="flow-title">tv_connector.py</div><div class="flow-desc">多网卡 SSDP + ARP + 并发端口扫描局域网电视，支持 MAC 防漂移重定位与 tvsync:// 快速连接码。</div></div>
-      <div class="flow-card"><div class="flow-step">02 投播同步与镜像</div><div class="flow-title">tvsync.py</div><div class="flow-desc">内置 HTTP Range 视频服务驱动电视 DLNA 解码，mpv 小窗双向同步进度；经 ADB + scrcpy 镜像电视画面。</div></div>
-      <div class="flow-card"><div class="flow-step">03 电脑投屏与伴侣端</div><div class="flow-title">tvsync_cast.py + android-banner</div><div class="flow-desc">FFmpeg（DXGI / 硬编 / WASAPI 声音）低延迟推流至电视伴侣端 ScreenActivity；tvsync_display.py 安全管理 VDD 扩展屏。</div></div>
-      <div class="flow-card"><div class="flow-step">04 液态玻璃遥控界面</div><div class="flow-title">tvsync_gui.py</div><div class="flow-desc">纯 Tkinter 自绘 24 阶 smoothstep 液态玻璃小遥控器（7778/7779 按键服务），解锁弹幕与定时关机。</div></div></div>
+  <section class="kpi-grid">
+    <div class="kpi"><div class="kpi-k">技术栈</div><div class="kpi-v">Python / Android / Actions CI</div></div>
+    <div class="kpi"><div class="kpi-k">设计定位</div><div class="kpi-v">跨屏协同 · 视频同步 · 桌面工具</div></div>
+    <div class="kpi"><div class="kpi-k">当前里程碑</div><div class="kpi-v">V1.5.3（MIT 开源，Release v1.5.3）</div></div>
+    <div class="kpi"><div class="kpi-k">最近日期</div><div class="kpi-v">2026-12-15</div></div>
   </section>
 
-  <section class="section">
-    <h2>真实目录结构</h2>
-    <pre class="tree">tv-sync/
-├── .github/                  # GitHub Actions Windows + Android 双构建流水线
-├── android-banner/           # 电视无图标伴侣微应用源码（顶部弹幕 + 硬解接收端）
-│   ├── AndroidManifest.xml
-│   ├── build.sh
-│   └── src/
-├── assets/                   # 云端构建签名的 tv-banner.apk
-├── docs/                     # 界面状态截图（idle.png / running.png）
+  <section class="section"><h2>项目简介</h2><div class="prose"><p>在 Windows + 海信 VIDAA 电视（Android 9）上开发并实测，当前版本 V1.5.3。</p><p>推送和同步走 DLNA：电脑临时起一个 HTTP 服务把视频提供给电视，电视自己解码（画质无损）；电脑上的 mpv 小窗不断读取电视上报的播放进度并跟随。 音量、静音、关机走电视自带的按键服务（端口 7778/7779），等同按实体遥控器。投屏接口自带的音量和静音在这台电视上是另一套，数字会变、电视却照常出声，所以没有用它。 镜像用 scrcpy，经电视的安卓调试接口取画面。</p></div></section>
+  <section class="section"><h2>主要功能模块</h2><div class="cards-grid"><article class="sub-card"><h3>📺 在电视上播放视频</h3><ul><li>选电脑上的一个视频，电视播放，电脑小窗同步跟播。两边可以互相操作——在小窗里暂停、拖进度条，电视跟着变；用遥控器在电视上暂停或换内容，小窗也跟着变。支持播放中无缝换片、同目录「上集 / 下集」与播完自动连播、以及断点续播记忆（按 0 可从头播放）。</li></ul></article><article class="sub-card"><h3>🔁 跟随电视正在播放的内容</h3><ul><li>电视在播什么（投屏到电视的），小窗就跟什么，电视换了内容自动跟上。</li></ul></article><article class="sub-card"><h3>🪞 镜像电视的全部画面</h3><ul><li>电视自带 App、直播、外接设备的画面都能镜像到电脑上，不只是投屏内容。支持三档画质预设（省流 / 流畅 / 清晰）和意外断线自动重连。</li></ul></article><article class="sub-card"><h3>🖥️ 电脑投到电视（复制屏 / 扩展屏 + 系统声音）</h3><ul><li>把电脑主屏幕或第二块扩展屏的实时画面，连同 Windows 系统声音一起低延迟投送到电视端（内置伴侣端 ScreenActivity 原生硬解，无需在电视装第三方接收软件）。画质分五档：流畅 (720p30)、高清 (1080p30)、极速 (720p60) 是标准档，性能 (1080p60)、极限 (4K60 HEVC) 是性能档。点「电脑投屏」打开面板可以选显示模式和画质；主界面「电脑投屏」行右侧的「性能」开关在标准档和性能档之间一键切换，并记住两侧各自上次用的档位（第一次点切到性能 1080p60）；右键菜单里还有「立即极限 4K60 HEVC 投屏」。有显卡硬编（NVIDIA / Intel / AMD）时优先用它，没有就用 CPU 编码；性能档在主屏上还优先用 DXGI 抓屏，环境不支持时自动回落。状态栏会显示实际用上的分辨率、帧率和编码通道。复制屏开箱免驱；扩展屏搭配开源 Virtual Display Driver (VDD) 使用，停止时自动安全切回单屏防止窗口停留在虚拟屏上。</li></ul></article><article class="sub-card"><h3>🔗 独立电视信息链接模块 (`tv_connector.py`)</h3><ul><li>遥控器顶栏「连接」可打开「电视连接中心」，支持多网卡 SSDP + ARP + 高并发端口探测极速扫描同网段电视、5 项联机体检、DHCP 换 IP 后按 MAC 自动重定位、以及生成/导入 tvsync://tv?... 快速连接码；同时适配 PyInstaller 封装打包。</li></ul></article><article class="sub-card"><h3>🎛️ 遥控电视 &amp; 定时暂停/定时关机（V1.5.3 液态玻璃重塑）</h3><ul><li>主界面遵循深色液态玻璃视觉基线（24 阶 smoothstep 上黑下透背景遮罩、18px 光学微折射浮窗轮廓、纯白透明度阶梯玻璃卡片、#73F94C / #FFCC00 / #FF453A 三段语义色、6px 分段式真实音量进度条）：包含横排媒控舱（快退 10 秒 / 暂停继续 / 快进 10 秒）、音量控制行（静音图标 / 音量− / 分段音量条 / 音量+）、后台自动对齐状态、3 行极简模式入口（投播 / 电视镜像 / 电脑投屏，行内右侧自带「性能」一键开关胶囊）与悬浮说明；右键或长按 0.4 秒「暂停/继续」或「关机」可设定时并弹出双色语义倒计时胶囊；仅开启「电视镜像」时解锁底部「电视键▾」（方向/确认/返回/主页/菜单/信号源），避免无画面时盲操。</li></ul></article><article class="sub-card"><h3>💬 电视顶部滚动弹幕</h3><ul><li>点「弹幕」输入任意中文或提醒，首次会自动静默部署约 20 KB 无桌面图标伴侣微应用（android-banner/ 开源构建）并自动授悬浮窗权限，电视播自带 App 或投屏时会在顶部平滑滚动显示，支持设置时长、字号、速度及最近短语一键重发。</li></ul></article><article class="sub-card"><h3>🪟 小窗与多设备记忆</h3><ul><li>记住同步小窗与镜像小窗的位置/尺寸，支持在「设置」里切换多台 DLNA 电视或手动输入电视 IP 直连。</li></ul></article></div></section>
+  <section class="section"><h2>技术栈</h2><div class="tbl-wrap"><table><thead><tr><th>层级</th><th>技术选型</th></tr></thead><tbody><tr><td class="k-col">桌面端与界面</td><td>Python 3.13 + Tkinter（液态玻璃中文小遥控器）</td></tr><tr><td class="k-col">投播与同步</td><td>DLNA / HTTP Range + mpv（mpv-conf/menu.conf）</td></tr><tr><td class="k-col">镜像与电脑投屏</td><td>scrcpy + FFmpeg（DXGI / 硬编 / WASAPI Loopback）+ 可选 VDD</td></tr><tr><td class="k-col">电视伴侣端</td><td>Android 原生 Java（android-banner/ → tv-banner.apk）</td></tr><tr><td class="k-col">构建与测试</td><td>GitHub Actions CI + 离线单测 / 9 场景仿真（_tests/）</td></tr></tbody></table></div></section>
+  <section class="section"><h2>项目目录结构</h2><pre class="tree">tv-sync/
+├── tvsync.py            # 核心：找电视、推送、同步循环、按键、镜像与伴侣端部署
+├── tv_connector.py      # 独立电视信息链接模块：极速扫描、MAC 防漂移、tvsync:// 连接码、封装路径
+├── tvsync_display.py    # Windows 显示器枚举、VDD 虚拟显示器驱动检测与拓扑安全切换
+├── tvsync_cast.py       # 电脑画面（FFmpeg H.264）+ 系统声音（WASAPI Loopback）推流会话
+├── tvsync_gui.py        # 中文图形界面（磨砂小遥控器 + 连接中心/电脑投屏/定时/弹幕/设置窗口）
+├── android-banner/      # 电视无图标伴侣微应用源码（顶部弹幕服务 + TVSC 硬解接收端，纯原生 Java）
+├── assets/              # 内置云端编译签名的 tv-banner.apk
+├── 拖动视频到这里.bat    # 启动入口
 ├── mpv-conf/
-│   └── menu.conf             # 小窗中文右键菜单配置
-├── _tests/
-│   ├── unit_test.py          # 离线单元测试套件
-│   ├── sim.py / sim_*.py     # 9 场景离线仿真与真播放器对照
-│   └── gui_test.py / live_*.py
-├── tvsync.py                 # 核心引擎：DLNA 推送、进度同步、按键与镜像调度
-├── tv_connector.py           # 独立电视链接模块：扫描、体检、MAC 重定位、连接码
-├── tvsync_display.py         # 显示器枚举与 VDD 虚拟屏安全切换
-├── tvsync_cast.py            # 电脑画面 + WASAPI 系统声音推流会话
-├── tvsync_gui.py             # V1.5.3 液态玻璃中文遥控器与设置界面
-├── 拖动视频到这里.bat         # Windows 拖拽与快捷启动入口
-├── LICENSE                   # MIT 开源许可证
-└── README.md</pre>
-  </section>
+│   └── menu.conf        # 小窗的中文右键菜单（由 mpv 自带的菜单文件翻译而来）
+├── _tests/              # 测试和辅助脚本
+└── docs/                # 截图</pre></section>
+  <section class="section"><h2>使用边界与隐私红线</h2><ul class="rules"><li>跟随模式只能跟上“投屏”到电视的内容；电视自带 App、机顶盒/直播、U 盘里的内容读不到，那些要用镜像。</li><li>镜像没有声音（这台电视是 Android 9，不支持声音转发），声音由电视出。</li><li>镜像的流畅度取决于电视的编码能力和网络。现在的参数（30 帧、3 Mbps）是保守值，还没有针对具体机型调优。</li><li>电视自带 App 里带版权保护的视频，镜像出来可能是黑屏，没有验证过。</li><li>电脑投屏的输出分辨率不会超过电脑屏幕本身的分辨率：屏幕不到 4K 时，「极限」档输出的就是屏幕的分辨率。</li><li>「极限」档用 HEVC 编码，需要电视支持 HEVC 硬解；电脑没有 HEVC 硬编时会自动改用 H.264。</li><li>关机后电视进入待机，网络服务会停，这个软件联系不上它：开机要用实体遥控器。</li><li>许可证：本项目源码采用 MIT License 开源；mpv-conf/menu.conf 翻译自 mpv 内置菜单文件并沿用其许可；用户自行下载的 mpv、scrcpy、ffmpeg、VDD 遵循各自原协议。</li></ul></section>
 
-  <section class="section">
-    <h2>核心模块职责</h2>
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>模块 / 目录</th><th>职责说明</th><th>边界 / 关键产出</th></tr></thead>
-        <tbody><tr><td class="mod">tvsync.py</td><td>DLNA 推送、HTTP 服务、mpv 小窗双向同步、ADB 镜像与伴侣部署主控</td><td>版本号 __version__ 唯一真源</td></tr>
-          <tr><td class="mod">tv_connector.py</td><td>同网段电视扫描、5 项联机体检、MAC 自动重定位与 tvsync:// 编码</td><td>支持独立 CLI 与 PyInstaller 封装</td></tr>
-          <tr><td class="mod">tvsync_cast.py + tvsync_display.py</td><td>电脑复制屏/扩展屏（VDD）推流与 WASAPI 系统声音捕获</td><td>支持标准/性能档切换与单屏安全回退</td></tr>
-          <tr><td class="mod">tvsync_gui.py</td><td>V1.5.3 液态玻璃小遥控器、连接中心、电脑投屏与弹幕面板</td><td>7778/7779 真实遥控按键控制</td></tr>
-          <tr><td class="mod">android-banner/ + assets/</td><td>电视端约 20 KB 无图标伴侣微应用源码与签名 APK</td><td>承担顶部弹幕悬浮窗与硬解接收</td></tr>
-          <tr><td class="mod">_tests/</td><td>离线单测、9 场景假电视仿真与联调校验脚本</td><td>默认占位 IP 192.168.1.100</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2>启动与验证入口</h2>
-    <pre class="cmd"># 启动跟随模式或拖拽视频到 拖动视频到这里.bat
-python tvsync.py
-python tvsync.py 视频.mp4
-
-# 运行离线单元测试与 9 场景仿真（无需开电视）
-python _tests/unit_test.py
-python _tests/sim.py</pre>
-  </section>
-
-  <section class="section">
-    <h2>隐私与工程边界</h2>
-    <ul class="rules"><li>仓库内所有测试与示例均使用占位地址，真实家庭局域网电视 IP 请通过环境变量 TVSYNC_TV_IP 注入，绝不入仓。</li>
-      <li>mpv、scrcpy、ffmpeg 与可选 VDD 驱动需按 README 指引单独放置，遵循各自原开源许可。</li></ul>
-  </section>
-
-  <div class="foot">电视同步小窗（tv-sync） · 离线单文件项目结构介绍 · 生成于 2026-12-15</div>
+  <div class="foot">#19 电视同步小窗 · 同源四件套（fde-four-piece-v1）· 依据仓内真实 README 与台账生成</div>
 </div>
 <script>
-const KEY = "struct_intro_theme";
+const KEY = "fde_four_piece_theme";
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   localStorage.setItem(KEY, t);
