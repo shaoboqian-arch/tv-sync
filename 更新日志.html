@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="four-piece-generator" content="fde-four-piece-v1">
+<title>电视同步小窗（tv-sync） · 更新日志</title>
+<style>
+:root {
+  --font: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --r-card: 14px;
+  --r-sm: 8px;
+  --r-pill: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #050507;
+  --panel: rgba(14, 14, 17, 0.92);
+  --card: rgba(255, 255, 255, 0.075);
+  --card-hover: rgba(255, 255, 255, 0.12);
+  --pill: rgba(255, 255, 255, 0.08);
+  --rim-top: rgba(255, 255, 255, 0.14);
+  --rim-bot: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.09);
+  --t1: #FFFFFF;
+  --t2: #A1A1A6;
+  --t3: #8E8E93;
+  --ok: #73F94C;
+  --ok-bg: rgba(115, 249, 76, 0.12);
+  --info: #64D2FF;
+  --info-bg: rgba(100, 210, 255, 0.12);
+  --warn: #FFCC00;
+  --warn-bg: rgba(255, 204, 0, 0.12);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F2F2F7;
+  --panel: rgba(255, 255, 255, 0.92);
+  --card: rgba(255, 255, 255, 0.90);
+  --card-hover: rgba(255, 255, 255, 0.98);
+  --pill: rgba(0, 0, 0, 0.05);
+  --rim-top: rgba(255, 255, 255, 0.85);
+  --rim-bot: rgba(0, 0, 0, 0.06);
+  --line: rgba(0, 0, 0, 0.08);
+  --t1: #1C1C1E;
+  --t2: #5F5F65;
+  --t3: #6E6E73;
+  --ok: #1F8F43;
+  --ok-bg: rgba(52, 199, 89, 0.14);
+  --info: #007AFF;
+  --info-bg: rgba(0, 122, 255, 0.10);
+  --warn: #B16B00;
+  --warn-bg: rgba(255, 204, 0, 0.18);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+.num, .mono { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 12px; }
+a { color: var(--info); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 22px 52px; }
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.b-info { background: var(--info-bg); color: var(--info); }
+.b-ok { background: var(--ok-bg); color: var(--ok); }
+.b-warn { background: var(--warn-bg); color: var(--warn); }
+.b-muted { background: var(--pill); color: var(--t2); }
+.subtitle { margin-top: 6px; color: var(--t2); font-size: 13px; max-width: 780px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nav-link, .btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--pill);
+  color: var(--t1);
+  border-radius: var(--r-sm);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: var(--font);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.16s var(--ease), transform 0.12s var(--ease);
+}
+.nav-link:hover, .btn:hover { background: var(--card-hover); text-decoration: none; }
+.nav-link.is-cur { background: var(--info-bg); color: var(--info); border-color: transparent; font-weight: 600; }
+.btn:active { transform: scale(0.98); }
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.kpi {
+  background: var(--card);
+  border-radius: var(--r-card);
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+  box-shadow: var(--shadow);
+}
+.kpi-k { color: var(--t3); font-size: 11px; margin-bottom: 4px; }
+.kpi-v { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; word-break: break-word; }
+.section {
+  background: var(--panel);
+  border-radius: var(--r-card);
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.section h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.prose p { margin: 0 0 8px; color: var(--t2); }
+.prose p:last-child { margin-bottom: 0; }
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.sub-card {
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+}
+.sub-card h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--t1); }
+.sub-card ul { margin: 0; padding-left: 16px; color: var(--t2); font-size: 12px; }
+.sub-card li { margin: 3px 0; }
+.sub-card p { margin: 0; color: var(--t2); font-size: 12px; }
+pre.tree, pre.cmd {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r-sm);
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  color: var(--t1);
+}
+.cmd-block + .cmd-block { margin-top: 10px; }
+.cmd-label { font-size: 11px; color: var(--t3); margin-bottom: 4px; font-weight: 600; }
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 520px; }
+th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  color: var(--t2);
+}
+tr:last-child td { border-bottom: none; }
+td.k-col { font-weight: 600; color: var(--t1); white-space: nowrap; }
+td.mono { font-family: var(--mono); font-size: 12px; color: var(--t1); white-space: nowrap; }
+ul.rules { margin: 0; padding-left: 18px; color: var(--t2); }
+ul.rules li { margin: 5px 0; }
+.notice {
+  background: var(--warn-bg);
+  color: var(--t1);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.notice b { color: var(--warn); }
+details.month-group {
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+}
+details.month-group summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--t1);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.commit-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.commit-row {
+  display: grid;
+  grid-template-columns: 88px 74px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.commit-row:first-child { border-top: none; padding-top: 0; }
+.c-date { font-family: var(--mono); color: var(--t3); font-variant-numeric: tabular-nums; }
+.c-hash { font-family: var(--mono); color: var(--info); font-variant-numeric: tabular-nums; }
+.c-msg { color: var(--t2); word-break: break-word; }
+.foot { margin-top: 16px; color: var(--t3); font-size: 11px; text-align: right; }
+@media (max-width: 640px) {
+  .commit-row { grid-template-columns: 1fr; gap: 2px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <div class="title-row">
+        <h1>电视同步小窗（tv-sync） · 更新日志</h1>
+        <span class="badge b-info">#19</span>
+        <span class="badge b-ok">V1.5.3</span>
+        <span class="badge b-ok">公开</span>
+      </div>
+      <div class="subtitle">按时间倒序整理 电视同步小窗 的版本变更摘要、发布标签与可追溯仓库提交记录。</div>
+    </div>
+    <nav class="actions" aria-label="四件套导航">
+      <a href="项目结构介绍.html" class="nav-link">项目结构介绍</a>
+      <a href="更新日志.html" class="nav-link is-cur">更新日志</a>
+      <a href="README.md" class="nav-link">README.md</a>
+      <button type="button" class="btn" id="themeBtn">切换主题</button>
+    </nav>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi"><div class="kpi-k">当前里程碑</div><div class="kpi-v">V1.5.3（MIT 开源，Release v1.5.3）</div></div>
+    <div class="kpi"><div class="kpi-k">可追溯记录</div><div class="kpi-v">5 条</div></div>
+    <div class="kpi"><div class="kpi-k">版本 / 标签</div><div class="kpi-v">1 个</div></div>
+    <div class="kpi"><div class="kpi-k">最近记录日期</div><div class="kpi-v">2026-12-15</div></div>
+  </section>
+
+  <div class="notice"><b>口径说明：</b>源码提交、构建产物、公开 Release 与实机验收属于不同阶段；本页按时间倒序展示仓库实际可追溯记录，不以源码提交代替线上或实机验收。</div>
+  <section class="section"><h2>版本标签与发布记录</h2><div class="tbl-wrap"><table><thead><tr><th>标签 / 版本</th><th>日期</th><th>说明</th></tr></thead><tbody><tr><td class="mono">v1.5.3</td><td class="mono">2026-12-14</td><td>V1.5.3：液态玻璃视觉改版 &amp; 性能模式完整开源版</td></tr></tbody></table></div></section>
+  <section class="section"><h2>可追溯变更时间轴（按月倒序）</h2><details class="month-group" open><summary><span>2026-12</span><span class="badge b-muted num">5 条</span></summary><div class="commit-list"><div class="commit-row"><span class="c-date">2026-12-15</span><span class="c-hash">f796614</span><span class="c-msg">docs: 补齐项目结构介绍.html（双主题单文件架构说明）</span></div><div class="commit-row"><span class="c-date">2026-12-14</span><span class="c-hash">a06cdd8</span><span class="c-msg">docs(readme): 补齐技术栈表、功能 Emoji 并统一许可证标题，100% 对齐 README 标准模板</span></div><div class="commit-row"><span class="c-date">2026-12-14</span><span class="c-hash">53b2797</span><span class="c-msg">Merge pull request #1 from shaoboqian-arch/feat/v1.5.3-liquid-glass-ui</span></div><div class="commit-row"><span class="c-date">2026-12-14</span><span class="c-hash">2746fa2</span><span class="c-msg">feat(ui): V1.5.3 液态玻璃视觉改版（对齐用量统计面板 v3.1 规范）</span></div><div class="commit-row"><span class="c-date">2026-12-14</span><span class="c-hash">2c65a5e</span><span class="c-msg">V1.5.2：电视同步小窗（开源基线，MIT）</span></div></div></details></section>
+
+  <div class="foot">#19 电视同步小窗 · 同源四件套（fde-four-piece-v1）· 依据仓内提交与发布历史实时生成</div>
+</div>
+<script>
+const KEY = "fde_four_piece_theme";
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem(KEY, t);
+  document.getElementById("themeBtn").textContent = t === "dark" ? "切至亮色极简" : "切至炭灰玻璃";
+}
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+applyTheme(localStorage.getItem(KEY) || "dark");
+</script>
+</body>
+</html>
