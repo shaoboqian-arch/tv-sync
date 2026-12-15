@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电视同步小窗（tv-sync） · 项目结构介绍</title>
+<style>
+:root {
+  --font: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --r-card: 14px;
+  --r-sm: 8px;
+  --r-pill: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #050507;
+  --panel: rgba(14, 14, 17, 0.92);
+  --card: rgba(255, 255, 255, 0.075);
+  --card-hover: rgba(255, 255, 255, 0.12);
+  --pill: rgba(255, 255, 255, 0.08);
+  --rim-top: rgba(255, 255, 255, 0.14);
+  --rim-bot: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.09);
+  --t1: #FFFFFF;
+  --t2: #A1A1A6;
+  --t3: #8E8E93;
+  --ok: #73F94C;
+  --ok-bg: rgba(115, 249, 76, 0.12);
+  --info: #64D2FF;
+  --info-bg: rgba(100, 210, 255, 0.12);
+  --warn: #FFCC00;
+  --warn-bg: rgba(255, 204, 0, 0.12);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F2F2F7;
+  --panel: rgba(255, 255, 255, 0.92);
+  --card: rgba(255, 255, 255, 0.90);
+  --card-hover: rgba(255, 255, 255, 0.98);
+  --pill: rgba(0, 0, 0, 0.05);
+  --rim-top: rgba(255, 255, 255, 0.85);
+  --rim-bot: rgba(0, 0, 0, 0.06);
+  --line: rgba(0, 0, 0, 0.08);
+  --t1: #1C1C1E;
+  --t2: #5F5F65;
+  --t3: #6E6E73;
+  --ok: #1F8F43;
+  --ok-bg: rgba(52, 199, 89, 0.14);
+  --info: #007AFF;
+  --info-bg: rgba(0, 122, 255, 0.10);
+  --warn: #B16B00;
+  --warn-bg: rgba(255, 204, 0, 0.18);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.num, .mono { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 22px 52px; }
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.b-info { background: var(--info-bg); color: var(--info); }
+.b-ok { background: var(--ok-bg); color: var(--ok); }
+.b-warn { background: var(--warn-bg); color: var(--warn); }
+.subtitle { margin-top: 6px; color: var(--t2); font-size: 13px; max-width: 780px; }
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--pill);
+  color: var(--t1);
+  border-radius: var(--r-sm);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background 0.16s var(--ease), transform 0.12s var(--ease);
+}
+.btn:hover { background: var(--card-hover); }
+.btn:active { transform: scale(0.98); }
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.kpi {
+  background: var(--card);
+  border-radius: var(--r-card);
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+  box-shadow: var(--shadow);
+}
+.kpi-k { color: var(--t3); font-size: 11px; margin-bottom: 4px; }
+.kpi-v { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.section {
+  background: var(--panel);
+  border-radius: var(--r-card);
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.section h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.flow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.flow-card {
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+}
+.flow-step { font-size: 11px; font-weight: 600; color: var(--info); margin-bottom: 4px; }
+.flow-title { font-weight: 600; margin-bottom: 4px; }
+.flow-desc { color: var(--t2); font-size: 12px; }
+pre.tree, pre.cmd {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r-sm);
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  color: var(--t1);
+}
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 560px; }
+th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  color: var(--t2);
+}
+tr:last-child td { border-bottom: none; }
+td.mod { font-family: var(--mono); font-size: 12px; color: var(--t1); white-space: nowrap; }
+ul.rules { margin: 0; padding-left: 18px; color: var(--t2); }
+ul.rules li { margin: 5px 0; }
+.foot { margin-top: 16px; color: var(--t3); font-size: 11px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <div class="title-row">
+        <h1>电视同步小窗（tv-sync）</h1>
+        <span class="badge b-info">#19</span>
+        <span class="badge b-ok">V1.5.3</span>
+        <span class="badge b-ok">MIT 开源</span>
+      </div>
+      <div class="subtitle">电脑小窗与电视同步跟播的跨屏协同工具及液态玻璃中文小遥控器，支持 DLNA 投播、scrcpy 镜像、电脑投屏与顶部弹幕。</div>
+    </div>
+    <button type="button" class="btn" id="themeBtn">切换主题</button>
+  </header>
+
+  <section class="kpi-grid"><div class="kpi"><div class="kpi-k">核心 Python 模块</div><div class="kpi-v">5 个主模块</div></div>
+    <div class="kpi"><div class="kpi-k">电脑投屏最高档</div><div class="kpi-v">4K60 HEVC</div></div>
+    <div class="kpi"><div class="kpi-k">伴侣微应用</div><div class="kpi-v">tv-banner.apk</div></div>
+    <div class="kpi"><div class="kpi-k">离线仿真测试</div><div class="kpi-v">39 单测 + 9 场景</div></div></section>
+
+  <section class="section">
+    <h2>架构分层与核心链路</h2>
+    <div class="flow-grid"><div class="flow-card"><div class="flow-step">01 设备发现与连接</div><div class="flow-title">tv_connector.py</div><div class="flow-desc">多网卡 SSDP + ARP + 并发端口扫描局域网电视，支持 MAC 防漂移重定位与 tvsync:// 快速连接码。</div></div>
+      <div class="flow-card"><div class="flow-step">02 投播同步与镜像</div><div class="flow-title">tvsync.py</div><div class="flow-desc">内置 HTTP Range 视频服务驱动电视 DLNA 解码，mpv 小窗双向同步进度；经 ADB + scrcpy 镜像电视画面。</div></div>
+      <div class="flow-card"><div class="flow-step">03 电脑投屏与伴侣端</div><div class="flow-title">tvsync_cast.py + android-banner</div><div class="flow-desc">FFmpeg（DXGI / 硬编 / WASAPI 声音）低延迟推流至电视伴侣端 ScreenActivity；tvsync_display.py 安全管理 VDD 扩展屏。</div></div>
+      <div class="flow-card"><div class="flow-step">04 液态玻璃遥控界面</div><div class="flow-title">tvsync_gui.py</div><div class="flow-desc">纯 Tkinter 自绘 24 阶 smoothstep 液态玻璃小遥控器（7778/7779 按键服务），解锁弹幕与定时关机。</div></div></div>
+  </section>
+
+  <section class="section">
+    <h2>真实目录结构</h2>
+    <pre class="tree">tv-sync/
+├── .github/                  # GitHub Actions Windows + Android 双构建流水线
+├── android-banner/           # 电视无图标伴侣微应用源码（顶部弹幕 + 硬解接收端）
+│   ├── AndroidManifest.xml
+│   ├── build.sh
+│   └── src/
+├── assets/                   # 云端构建签名的 tv-banner.apk
+├── docs/                     # 界面状态截图（idle.png / running.png）
+├── mpv-conf/
+│   └── menu.conf             # 小窗中文右键菜单配置
+├── _tests/
+│   ├── unit_test.py          # 离线单元测试套件
+│   ├── sim.py / sim_*.py     # 9 场景离线仿真与真播放器对照
+│   └── gui_test.py / live_*.py
+├── tvsync.py                 # 核心引擎：DLNA 推送、进度同步、按键与镜像调度
+├── tv_connector.py           # 独立电视链接模块：扫描、体检、MAC 重定位、连接码
+├── tvsync_display.py         # 显示器枚举与 VDD 虚拟屏安全切换
+├── tvsync_cast.py            # 电脑画面 + WASAPI 系统声音推流会话
+├── tvsync_gui.py             # V1.5.3 液态玻璃中文遥控器与设置界面
+├── 拖动视频到这里.bat         # Windows 拖拽与快捷启动入口
+├── LICENSE                   # MIT 开源许可证
+└── README.md</pre>
+  </section>
+
+  <section class="section">
+    <h2>核心模块职责</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>模块 / 目录</th><th>职责说明</th><th>边界 / 关键产出</th></tr></thead>
+        <tbody><tr><td class="mod">tvsync.py</td><td>DLNA 推送、HTTP 服务、mpv 小窗双向同步、ADB 镜像与伴侣部署主控</td><td>版本号 __version__ 唯一真源</td></tr>
+          <tr><td class="mod">tv_connector.py</td><td>同网段电视扫描、5 项联机体检、MAC 自动重定位与 tvsync:// 编码</td><td>支持独立 CLI 与 PyInstaller 封装</td></tr>
+          <tr><td class="mod">tvsync_cast.py + tvsync_display.py</td><td>电脑复制屏/扩展屏（VDD）推流与 WASAPI 系统声音捕获</td><td>支持标准/性能档切换与单屏安全回退</td></tr>
+          <tr><td class="mod">tvsync_gui.py</td><td>V1.5.3 液态玻璃小遥控器、连接中心、电脑投屏与弹幕面板</td><td>7778/7779 真实遥控按键控制</td></tr>
+          <tr><td class="mod">android-banner/ + assets/</td><td>电视端约 20 KB 无图标伴侣微应用源码与签名 APK</td><td>承担顶部弹幕悬浮窗与硬解接收</td></tr>
+          <tr><td class="mod">_tests/</td><td>离线单测、9 场景假电视仿真与联调校验脚本</td><td>默认占位 IP 192.168.1.100</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>启动与验证入口</h2>
+    <pre class="cmd"># 启动跟随模式或拖拽视频到 拖动视频到这里.bat
+python tvsync.py
+python tvsync.py 视频.mp4
+
+# 运行离线单元测试与 9 场景仿真（无需开电视）
+python _tests/unit_test.py
+python _tests/sim.py</pre>
+  </section>
+
+  <section class="section">
+    <h2>隐私与工程边界</h2>
+    <ul class="rules"><li>仓库内所有测试与示例均使用占位地址，真实家庭局域网电视 IP 请通过环境变量 TVSYNC_TV_IP 注入，绝不入仓。</li>
+      <li>mpv、scrcpy、ffmpeg 与可选 VDD 驱动需按 README 指引单独放置，遵循各自原开源许可。</li></ul>
+  </section>
+
+  <div class="foot">电视同步小窗（tv-sync） · 离线单文件项目结构介绍 · 生成于 2026-12-15</div>
+</div>
+<script>
+const KEY = "struct_intro_theme";
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem(KEY, t);
+  document.getElementById("themeBtn").textContent = t === "dark" ? "切至亮色极简" : "切至炭灰玻璃";
+}
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+applyTheme(localStorage.getItem(KEY) || "dark");
+</script>
+</body>
+</html>
