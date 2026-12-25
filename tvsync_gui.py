@@ -2,9 +2,10 @@
 
 窗口里的按键和命令行快捷键走同一条路：都是往 tvsync.CMDS 里投递命令，由同步循环执行。
 
-磨砂效果的做法：遥控器显示之前，把它背后那块屏幕抓下来，用系统的缩放功能做模糊并压暗，作为不透明的底图。
-之所以不用系统的"亚克力"透明：完全透明的像素在 Windows 上不接收鼠标，点磨砂区域会点穿到后面的窗口；
-现在这样整个遥控器都能正常点击和拖动，代价是拖动位置后要重新抓一次底图。
+磨砂效果的做法：在 Windows 10 2004+ / Windows 11 上给遥控器窗口启用 WDA_EXCLUDEFROMCAPTURE，
+使其对截屏 API 自动透明（用户仍 100% 可见、不闪烁、不点穿，电脑投屏时也不挡电视画面），
+由后台守护线程以 1/8 降采样 + 24 阶 smoothstep + GDI HALFTONE 平滑上采样实时渲染毛玻璃底图；
+背景静止时自动降频并跳过无变化帧（近零 CPU 占用），旧系统不支持时自动回落为静态磨砂。
 """
 import argparse
 import ctypes
@@ -187,8 +188,16 @@ def shape_png(w, h, r, top, bottom):
 
 
 _gdi, _user = ctypes.windll.gdi32, ctypes.windll.user32
+WDA_NONE = 0x00000000
+WDA_EXCLUDEFROMCAPTURE = 0x00000011
+GA_ROOT = 2
+
 _user.GetDC.restype, _user.ReleaseDC.restype = ctypes.c_void_p, ctypes.c_int
 _user.GetDC.argtypes, _user.ReleaseDC.argtypes = [ctypes.c_void_p], [ctypes.c_void_p, ctypes.c_void_p]
+_user.SetWindowDisplayAffinity.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+_user.SetWindowDisplayAffinity.restype = ctypes.c_int
+_user.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+_user.GetAncestor.restype = ctypes.c_void_p
 _gdi.CreateCompatibleDC.restype = ctypes.c_void_p
 _gdi.CreateCompatibleDC.argtypes = [ctypes.c_void_p]
 _gdi.CreateDIBSection.restype = ctypes.c_void_p
@@ -199,6 +208,15 @@ _gdi.SetStretchBltMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
 _gdi.StretchBlt.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
                             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
 _gdi.DeleteObject.argtypes = _gdi.DeleteDC.argtypes = [ctypes.c_void_p]
+
+
+def set_capture_excluded(root, enabled=True):
+    """设置顶层窗口对屏幕抓取 API 透明（WDA_EXCLUDEFROMCAPTURE），实现无闪烁实时毛玻璃。"""
+    try:
+        hwnd = _user.GetAncestor(root.winfo_id(), GA_ROOT) or root.winfo_id()
+        return bool(_user.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE if enabled else WDA_NONE))
+    except Exception:
+        return False
 
 
 class _BMIH(ctypes.Structure):
@@ -213,6 +231,165 @@ class _BITMAPINFO(ctypes.Structure):
 
 
 FROST_PAD = 24  # 磨砂底图比遥控器大一圈，免得边缘处的模糊发黑
+FROST_SCALE = 8  # 1/8 降采样 + 2 遍半径 2 盒式模糊 + HALFTONE 平滑上采样，兼顾丝滑与实时性能
+
+
+class _LiveFrost:
+    """复用型实时液态毛玻璃渲染器：后台线程调用 capture_ppm()，零 Tk 依赖、零冗余重绘。"""
+
+    def __init__(self, scale=FROST_SCALE, blur_radius=2, blur_passes=2, pad=FROST_PAD,
+                 degree=0.45, floor=0.18, sat=1.50):
+        self.scale = max(int(scale), 1)
+        self.blur_radius = max(int(blur_radius), 1)
+        self.blur_passes = max(int(blur_passes), 1)
+        self.pad = max(int(pad), 0)
+        self.degree = float(degree)
+        self.floor = float(floor)
+        self.sat = float(sat)
+        self._size = None
+        self._last_buf = None
+        self._last_geom = None
+        self._dc_q = self._bmp_q = self._bits_q = None
+        self._dc_d = self._bmp_d = self._bits_d = None
+        self._qw = self._qh = self._q_stride = self._d_stride = 0
+        self._crop = (0, 0, 1, 1)
+        self._row_lut = []
+        self._header = b''
+
+    def _free_buffers(self):
+        for dc, bmp in ((self._dc_q, self._bmp_q), (self._dc_d, self._bmp_d)):
+            if dc is not None:
+                _gdi.DeleteDC(dc)
+            if bmp is not None:
+                _gdi.DeleteObject(bmp)
+        self._dc_q = self._bmp_q = self._bits_q = None
+        self._dc_d = self._bmp_d = self._bits_d = None
+        self._size = None
+        self._last_buf = None
+        self._last_geom = None
+
+    def _ensure_buffers(self, w, h):
+        w, h = max(int(w), 2), max(int(h), 2)
+        if self._size == (w, h) and self._dc_q is not None and self._dc_d is not None:
+            return
+        self._free_buffers()
+        ew, eh = w + 2 * self.pad, h + 2 * self.pad
+        qw, qh = max(ew // self.scale, 1), max(eh // self.scale, 1)
+        sdc = _user.GetDC(None)
+        try:
+            dc_q = _gdi.CreateCompatibleDC(sdc)
+            bi_q = _BITMAPINFO()
+            bi_q.bmiHeader = _BMIH(ctypes.sizeof(_BMIH), qw, -qh, 1, 24, 0, 0, 0, 0, 0, 0)
+            bits_q = ctypes.c_void_p()
+            bmp_q = _gdi.CreateDIBSection(sdc, ctypes.byref(bi_q), 0, ctypes.byref(bits_q), None, 0)
+            _gdi.SelectObject(dc_q, bmp_q)
+            _gdi.SetStretchBltMode(dc_q, 4)  # HALFTONE
+
+            dc_d = _gdi.CreateCompatibleDC(sdc)
+            bi_d = _BITMAPINFO()
+            bi_d.bmiHeader = _BMIH(ctypes.sizeof(_BMIH), w, -h, 1, 24, 0, 0, 0, 0, 0, 0)
+            bits_d = ctypes.c_void_p()
+            bmp_d = _gdi.CreateDIBSection(sdc, ctypes.byref(bi_d), 0, ctypes.byref(bits_d), None, 0)
+            _gdi.SelectObject(dc_d, bmp_d)
+            _gdi.SetStretchBltMode(dc_d, 4)  # HALFTONE
+        finally:
+            _user.ReleaseDC(None, sdc)
+
+        self._dc_q, self._bmp_q, self._bits_q = dc_q, bmp_q, bits_q
+        self._dc_d, self._bmp_d, self._bits_d = dc_d, bmp_d, bits_d
+        self._qw, self._qh = qw, qh
+        self._q_stride = (qw * 3 + 3) & ~3
+        self._d_stride = (w * 3 + 3) & ~3
+        pad_q = self.pad / max(eh, 1)
+        win_frac = max(h / max(eh, 1), 1e-4)
+        src_x = int(round(self.pad * qw / max(ew, 1)))
+        src_y = int(round(self.pad * qh / max(eh, 1)))
+        src_w = max(1, qw - 2 * src_x)
+        src_h = max(1, qh - 2 * src_y)
+        self._crop = (src_x, src_y, src_w, src_h)
+        lut = []
+        for row in range(qh):
+            y_norm = ((row + 0.5) / qh - pad_q) / win_frac
+            op = liquid_glass_shade_opacity(y_norm, degree=self.degree, floor=self.floor)
+            lut.append((op, (1.0 - op) * 0.72, 3.0 * op))
+        self._row_lut = lut
+        self._header = ('P6\n%d %d\n255\n' % (w, h)).encode('ascii')
+        self._size = (w, h)
+
+    def capture_ppm(self, x, y, w, h, force=False):
+        """抓取并生成精确 w×h 的 P6 PPM 字节流；画面与坐标未变且 force=False 时返回 None。"""
+        w, h = max(int(w), 2), max(int(h), 2)
+        geom = (int(x), int(y), w, h)
+        self._ensure_buffers(w, h)
+        qw, qh, qs = self._qw, self._qh, self._q_stride
+        ew, eh = w + 2 * self.pad, h + 2 * self.pad
+        sdc = _user.GetDC(None)
+        try:
+            _gdi.StretchBlt(self._dc_q, 0, 0, qw, qh, sdc, int(x) - self.pad, int(y) - self.pad, ew, eh, 0x00CC0020)
+            _gdi.GdiFlush()
+            buf = ctypes.string_at(self._bits_q, qs * qh)
+        finally:
+            _user.ReleaseDC(None, sdc)
+
+        if not force and buf == self._last_buf and geom == self._last_geom:
+            return None
+        self._last_buf = buf
+        self._last_geom = geom
+
+        # 屏幕 DIB 为 BGR，按 R/G/B 顺序提取并直接用 RGB 写回做 HALFTONE 上采样（线性插值与通道顺序无关，免回转）
+        planes = [
+            _blur(bytearray(b''.join(buf[row * qs + c:row * qs + qw * 3:3] for row in range(qh))),
+                  qw, qh, self.blur_radius, passes=self.blur_passes)
+            for c in (2, 1, 0)
+        ]
+        p_r, p_g, p_b = planes
+        sat = self.sat
+        out = bytearray(qs * qh)
+        solid_black = b'\x03\x03\x03' * qw
+        for row, (op, gain, bv) in enumerate(self._row_lut):
+            off = row * qs
+            if op >= 0.999:
+                out[off:off + qw * 3] = solid_black
+                continue
+            base = row * qw
+            for col in range(qw):
+                r = p_r[base + col]
+                g = p_g[base + col]
+                b = p_b[base + col]
+                luma = 0.299 * r + 0.587 * g + 0.114 * b
+                sr = luma + (r - luma) * sat
+                sg = luma + (g - luma) * sat
+                sb = luma + (b - luma) * sat
+                sr = 0.0 if sr < 0.0 else (255.0 if sr > 255.0 else sr)
+                sg = 0.0 if sg < 0.0 else (255.0 if sg > 255.0 else sg)
+                sb = 0.0 if sb < 0.0 else (255.0 if sb > 255.0 else sb)
+                k = off + col * 3
+                out[k] = min(255, int(bv + sr * gain + 0.5))
+                out[k + 1] = min(255, int(bv + sg * gain + 0.5))
+                out[k + 2] = min(255, int(bv + sb * gain + 0.5))
+
+        ctypes.memmove(self._bits_q, bytes(out), len(out))
+        sx, sy, sw, sh = self._crop
+        _gdi.StretchBlt(self._dc_d, 0, 0, w, h, self._dc_q, sx, sy, sw, sh, 0x00CC0020)
+        _gdi.GdiFlush()
+        ds = self._d_stride
+        raw_d = ctypes.string_at(self._bits_d, ds * h)
+        if ds == w * 3:
+            return self._header + raw_d
+        return self._header + b''.join(raw_d[r * ds:r * ds + w * 3] for r in range(h))
+
+    def close(self):
+        self._free_buffers()
+
+
+def frost_photo(root, x, y, w, h):
+    """一次性抓取屏幕并生成精确 w×h 的 v3.2 液态玻璃底图 PhotoImage（向后兼容）。"""
+    eng = _LiveFrost()
+    try:
+        ppm = eng.capture_ppm(x, y, w, h, force=True)
+    finally:
+        eng.close()
+    return tk.PhotoImage(master=root, data=ppm, format='ppm')
 
 
 def _blur(plane, w, h, r, passes=2):
@@ -266,66 +443,6 @@ def liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18):
             t = (y - p0) / max(p1 - p0, 1e-9)
             return o0 + (o1 - o0) * t
     return stops[-1][1]
-
-
-def frost_photo(root, x, y, w, h):
-    """把屏幕上以 (x, y, w, h) 为中心的一块抓下来，按 v3.2 液态玻璃公式生成上黑下透底图。"""
-    EW, EH = w + 2 * FROST_PAD, h + 2 * FROST_PAD
-    qw, qh = max(EW // 4, 1), max(EH // 4, 1)
-    sdc = _user.GetDC(None)
-    mdc = bmp = None
-    try:
-        mdc = _gdi.CreateCompatibleDC(sdc)
-        bi = _BITMAPINFO()
-        bi.bmiHeader = _BMIH(ctypes.sizeof(_BMIH), qw, -qh, 1, 24, 0, 0, 0, 0, 0, 0)
-        bits = ctypes.c_void_p()
-        bmp = _gdi.CreateDIBSection(sdc, ctypes.byref(bi), 0, ctypes.byref(bits), None, 0)
-        _gdi.SelectObject(mdc, bmp)
-        _gdi.SetStretchBltMode(mdc, 4)  # HALFTONE
-        _gdi.StretchBlt(mdc, 0, 0, qw, qh, sdc, x - FROST_PAD, y - FROST_PAD, EW, EH, 0x00CC0020)  # SRCCOPY
-        _gdi.GdiFlush()
-        stride = (qw * 3 + 3) & ~3
-        buf = ctypes.string_at(bits, stride * qh)
-    finally:
-        if mdc is not None:
-            _gdi.DeleteDC(mdc)
-        if bmp is not None:
-            _gdi.DeleteObject(bmp)
-        _user.ReleaseDC(None, sdc)
-
-    planes = []
-    for c in (2, 1, 0):  # 屏幕是 BGR，PNG 要 RGB
-        planes.append(bytearray(b''.join(buf[row * stride + c:row * stride + qw * 3:3] for row in range(qh))))
-    planes = [_blur(p, qw, qh, 4, passes=2) for p in planes]
-
-    # 按 v3.2 24 阶 smoothstep（线性插值无横纹）+ saturate(150%) 合成：顶部纯黑 #030303，底部柔和透景
-    pad_q = max(FROST_PAD / max(EH, 1), 0.0)
-    win_frac = max(h / max(EH, 1), 1e-4)
-    sat = 1.50
-    rows = []
-    p_r, p_g, p_b = planes
-    for row in range(qh):
-        y_norm = ((row + 0.5) / qh - pad_q) / win_frac
-        black_op = liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18)
-        bg_gain = (1.0 - black_op) * 0.72
-        base_v = 3.0 * black_op
-        rgba = bytearray(qw * 4)
-        base_idx = row * qw
-        for col in range(qw):
-            r = p_r[base_idx + col]
-            g = p_g[base_idx + col]
-            b = p_b[base_idx + col]
-            luma = 0.299 * r + 0.587 * g + 0.114 * b
-            sr = min(max(luma + (r - luma) * sat, 0.0), 255.0)
-            sg = min(max(luma + (g - luma) * sat, 0.0), 255.0)
-            sb = min(max(luma + (b - luma) * sat, 0.0), 255.0)
-            rgba[col * 4] = min(255, int(round(base_v + sr * bg_gain)))
-            rgba[col * 4 + 1] = min(255, int(round(base_v + sg * bg_gain)))
-            rgba[col * 4 + 2] = min(255, int(round(base_v + sb * bg_gain)))
-            rgba[col * 4 + 3] = 255
-        rows.append(bytes(rgba))
-    photo = tk.PhotoImage(master=root, data=_png(qw, qh, rows), format='png')
-    return photo.zoom(4, 4)
 
 
 def mask_png(w, h, radius):
@@ -1039,6 +1156,14 @@ class App:
         self._fonts, self._imgs = {}, {}  # 图片要自己留一份引用，Tk 只持弱引用，否则会被回收成空白
         self.active_row = None   # 分组列表里正在进行的那一行（0 投播 / 1 电视镜像 / 2 电脑投屏）
         self._stop_evt = threading.Event()
+        self._live_frost = False
+        self._frost_lock = threading.Lock()
+        self._frost_geom = None
+        self._frost_pending = None
+        self._frost_dirty = threading.Event()
+        self._frost_after_id = None
+        self._frost_thread = None
+        self._frost_flush_cb = self._flush_live_frost
         self._mirror_keys = tvsync.KeyDispatcher()
         root.withdraw()                    # 先不显示：要等磨砂底图做好
         root.title('电视遥控')
@@ -1482,12 +1607,26 @@ class App:
             return
         self.dragging = True
         self.root.geometry('+%d+%d' % (nx, ny))
+        if self._live_frost:
+            with self._frost_lock:
+                self._frost_geom = (nx, ny, self.W, self.H)
+            self._frost_dirty.set()
 
     def _drag_release(self, _e):
         moved, self._drag = self.dragging, None
         self.dragging = False
         if moved:
-            self.root.after(60, self._frost_cb)  # 等窗口落到新位置，再重新磨砂
+            x, y = self.root.winfo_rootx(), self.root.winfo_rooty()
+            if self._live_frost:
+                with self._frost_lock:
+                    self._frost_geom = (x, y, self.W, self.H)
+                self._frost_dirty.set()
+                try:
+                    tvsync.atomic_write_json(GUI_JSON, {'x': x, 'y': y})
+                except OSError:
+                    pass
+            else:
+                self.root.after(60, self._frost_cb)  # 旧系统回落：等窗口落到新位置再静态重抓
 
     def _set_mode(self, text):
         if text == self._mode_text:
@@ -1521,13 +1660,94 @@ class App:
             pass
         self.root.geometry('%dx%d+%d+%d' % (self.W, self.H, x, y))
         self.root.update_idletasks()
-        self._refresh_frost(x, y)  # 窗口这时还藏着，直接按我们要放的位置抓
+        self._live_frost = set_capture_excluded(self.root, True)
+        self._refresh_frost(x, y)  # 窗口这时还藏着，先同步渲染第一帧底图
         self.root.deiconify()
+        if self._live_frost:
+            self._start_live_frost()
+
+    def _start_live_frost(self):
+        if self._frost_thread is not None and self._frost_thread.is_alive():
+            return
+        self._frost_thread = threading.Thread(target=self._live_frost_loop, daemon=True)
+        self._frost_thread.start()
+        if self._frost_after_id is None:
+            self._frost_after_id = self.root.after(33, self._frost_flush_cb)
+
+    def _live_frost_loop(self):
+        """后台守护线程：自适应节拍抓取背后真实画面（变化/拖动 30fps，静止 8Hz 轻量 diff）。"""
+        engine = _LiveFrost()
+        last_change = time.monotonic()
+        last_size = None
+        try:
+            while not self._stop_evt.is_set() and not self._closing:
+                with self._frost_lock:
+                    geom = self._frost_geom
+                if geom is None:
+                    self._frost_dirty.wait(0.1)
+                    self._frost_dirty.clear()
+                    continue
+                x, y, w, h = geom
+                force = (w, h) != last_size
+                try:
+                    ppm = engine.capture_ppm(x, y, w, h, force=force)
+                except Exception:
+                    ppm = None
+                now = time.monotonic()
+                if ppm is not None:
+                    last_size = (w, h)
+                    last_change = now
+                    with self._frost_lock:
+                        self._frost_pending = (geom, ppm)
+                hot = self.dragging or (now - last_change) < 0.5
+                self._frost_dirty.wait(0.033 if hot else 0.12)
+                self._frost_dirty.clear()
+        finally:
+            engine.close()
+
+    def _flush_live_frost(self):
+        """Tk 主线程轻量消费后台生成的最新 PPM 毛玻璃帧。"""
+        self._frost_after_id = None
+        if self._closing or self._stop_evt.is_set():
+            return
+        with self._frost_lock:
+            pending, self._frost_pending = self._frost_pending, None
+        if pending is not None:
+            (_x, _y, w, h), ppm = pending
+            if (w, h) == (self.W, self.H):
+                try:
+                    photo = tk.PhotoImage(master=self.root, data=ppm, format='ppm')
+                    self.frost = photo
+                    self.cv.coords(self.frost_iid, 0, 0)
+                    self.cv.itemconfig(self.frost_iid, image=photo)
+                except Exception:
+                    pass
+        try:
+            self._frost_after_id = self.root.after(33, self._frost_flush_cb)
+        except Exception:
+            pass
 
     def _refresh_frost(self, x=None, y=None):
-        """重新抓取背后的画面做磨砂底图。窗口若是显示着的，先藏一下再抓。"""
+        """刷新磨砂底图：支持 WDA_EXCLUDEFROMCAPTURE 时零闪烁直接抓，旧系统回落为藏窗重抓。"""
         if x is None:
             x, y = self.root.winfo_rootx(), self.root.winfo_rooty()
+        with self._frost_lock:
+            self._frost_geom = (int(x), int(y), self.W, self.H)
+            self._frost_pending = None
+        if self._live_frost:
+            try:
+                photo = frost_photo(self.root, x, y, self.W, self.H)
+                self.frost = photo
+                self.cv.coords(self.frost_iid, 0, 0)
+                self.cv.itemconfig(self.frost_iid, image=photo)
+                try:
+                    tvsync.atomic_write_json(GUI_JSON, {'x': x, 'y': y})
+                except OSError:
+                    pass
+            except Exception as e:
+                self._log('— 磨砂底图生成失败（%s），改用纯色底。' % type(e).__name__)
+            self._frost_dirty.set()
+            return
         shown = self.root.state() != 'withdrawn'
         if shown:
             self.root.withdraw()
@@ -1536,7 +1756,7 @@ class App:
         try:
             photo = frost_photo(self.root, x, y, self.W, self.H)
             self.frost = photo
-            self.cv.coords(self.frost_iid, -FROST_PAD, -FROST_PAD)  # 底图比遥控器大一圈，对齐到左上角
+            self.cv.coords(self.frost_iid, 0, 0)
             self.cv.itemconfig(self.frost_iid, image=photo)
             try:
                 tvsync.atomic_write_json(GUI_JSON, {'x': x, 'y': y})
@@ -3357,7 +3577,16 @@ class App:
         self._quit()
 
     def _quit(self):
+        self._closing = True
         self._stop_evt.set()
+        if hasattr(self, '_frost_dirty'):
+            self._frost_dirty.set()
+        if getattr(self, '_frost_after_id', None) is not None:
+            try:
+                self.root.after_cancel(self._frost_after_id)
+            except Exception:
+                pass
+            self._frost_after_id = None
         if hasattr(self, 'tooltip'):
             self.tooltip.destroy()
         if self.cast_session is not None:

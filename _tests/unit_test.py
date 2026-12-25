@@ -442,6 +442,42 @@ class GuiPureLogicTests(unittest.TestCase):
         )
         self.assertTrue(hl_surf.startswith(png_sig))
 
+    def test_live_frost_engine_and_capture_exclusion(self):
+        eng = tvsync_gui._LiveFrost()
+        try:
+            ppm1 = eng.capture_ppm(0, 0, 80, 120, force=True)
+            header = b'P6\n80 120\n255\n'
+            self.assertIsNotNone(ppm1)
+            self.assertTrue(ppm1.startswith(header))
+            self.assertEqual(len(ppm1), len(header) + 80 * 120 * 3)
+
+            # 同位置同画面跳过重复渲染，force=True 或坐标变化必须重新生成
+            import ctypes
+            def fake_blt(dst_dc, *args):
+                if dst_dc == eng._dc_q:
+                    n = eng._q_stride * eng._qh
+                    buf = (b'\x28\x50\x78' * (n // 3 + 1))[:n]
+                    ctypes.memmove(eng._bits_q, buf, n)
+                return 1
+
+            with mock.patch.object(tvsync_gui._gdi, 'StretchBlt', side_effect=fake_blt):
+                first = eng.capture_ppm(0, 0, 80, 120, force=True)
+                self.assertIsNotNone(first)
+                self.assertIsNone(eng.capture_ppm(0, 0, 80, 120, force=False))
+                self.assertIsNotNone(eng.capture_ppm(0, 0, 80, 120, force=True))
+                self.assertIsNotNone(eng.capture_ppm(10, 0, 80, 120, force=False))
+                self.assertIsNone(eng.capture_ppm(10, 0, 80, 120, force=False))
+                ppm_resized = eng.capture_ppm(10, 0, 96, 140, force=False)
+                self.assertIsNotNone(ppm_resized)
+                self.assertTrue(ppm_resized.startswith(b'P6\n96 140\n255\n'))
+        finally:
+            eng.close()
+            eng.close()  # 幂等
+
+        # set_capture_excluded 在异常/不支持环境下安全返回 False
+        bad_root = types.SimpleNamespace(winfo_id=lambda: (_ for _ in ()).throw(RuntimeError('no hwnd')))
+        self.assertFalse(tvsync_gui.set_capture_excluded(bad_root, True))
+
     def test_gui_stream_and_virtual_bounds(self):
         q = queue.Queue()
         gs = tvsync_gui.GuiStream(q)
