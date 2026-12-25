@@ -373,28 +373,74 @@ class GuiPureLogicTests(unittest.TestCase):
                      'play_pause', 'vol_up', 'vol_down', 'vol_on', 'vol_mute'):
             self.assertTrue(tvsync_gui.icon_png(kind, 18, (240, 240, 245)).startswith(png_sig))
 
-    def test_liquid_glass_v31_formula_and_inset_surfaces(self):
+    def test_liquid_glass_v32_formula_tokens_and_surfaces(self):
         png_sig = b'\x89PNG\r\n\x1a\n'
-        op_top = tvsync_gui.liquid_glass_shade_opacity(0.0)
-        op_black_end = tvsync_gui.liquid_glass_shade_opacity(0.36)
-        op_mid = tvsync_gui.liquid_glass_shade_opacity(0.60)
-        op_fade_end = tvsync_gui.liquid_glass_shade_opacity(0.86)
-        op_bot = tvsync_gui.liquid_glass_shade_opacity(1.0)
-        self.assertEqual(op_top, 1.0)
-        self.assertEqual(op_black_end, 1.0)
-        self.assertGreater(op_mid, 0.18)
-        self.assertLess(op_mid, 1.0)
-        self.assertAlmostEqual(op_fade_end, 0.18, places=4)
-        self.assertAlmostEqual(op_bot, 0.18, places=4)
+        stops = tvsync_gui.liquid_glass_shade_stops()
+        self.assertEqual(len(stops), 27)
+        self.assertAlmostEqual(stops[0][0], 0.0, places=4)
+        self.assertAlmostEqual(stops[0][1], 1.0, places=4)
+        self.assertAlmostEqual(stops[1][0], 0.369, places=2)
+        self.assertAlmostEqual(stops[1][1], 1.0, places=4)
+        self.assertAlmostEqual(stops[-2][0], 0.855, places=2)
+        self.assertAlmostEqual(stops[-2][1], 0.18, places=4)
+        self.assertAlmostEqual(stops[-1][0], 1.0, places=4)
+        self.assertAlmostEqual(stops[-1][1], 0.18, places=4)
+
+        # 验证分段线性插值在关键节点上精确匹配附录 A.3 且严格平滑单调递减
+        self.assertEqual(tvsync_gui.liquid_glass_shade_opacity(0.0), 1.0)
+        self.assertEqual(tvsync_gui.liquid_glass_shade_opacity(0.36), 1.0)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.430), 0.943, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.491), 0.800, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.551), 0.618, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.612), 0.441, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.673), 0.303, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.734), 0.218, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.794), 0.185, places=2)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(0.86), 0.18, places=4)
+        self.assertAlmostEqual(tvsync_gui.liquid_glass_shade_opacity(1.0), 0.18, places=4)
+
+        ys = [0.369 + i * (0.855 - 0.369) / 100.0 for i in range(101)]
+        ops = [tvsync_gui.liquid_glass_shade_opacity(y) for y in ys]
+        for a, b in zip(ops, ops[1:]):
+            self.assertGreaterEqual(a, b)
+            self.assertLess(a - b, 0.03)
+
+        # 验证 v3.2 色阶与语义色
+        self.assertEqual(tvsync_gui.STATUS_DONE, '#57D98F')
+        self.assertEqual(tvsync_gui.QUOTA_OK, '#73F94C')
+        self.assertEqual(tvsync_gui.QUOTA_WARN, '#FFCC00')
+        self.assertEqual(tvsync_gui.QUOTA_CRIT, '#FF453A')
+        self.assertEqual(tvsync_gui.TEXT_HEADING, '#E0E0E0')
+        self.assertEqual(tvsync_gui.TEXT_CHROME, '#DBDBDB')
+        self.assertEqual(tvsync_gui.TEXT_PILL, '#BDBDBD')
+        self.assertEqual(tvsync_gui.TEXT_MUTED, '#7D7D7D')
+        self.assertEqual(tvsync_gui.ACCENT, tvsync_gui.TEXT)
+        self.assertEqual(tvsync_gui.RED_DIM, tvsync_gui.TEXT_MUTED)
+
+        # 验证白阶材质无多余全周边框
+        self.assertEqual(tvsync_gui.STYLES['ghost']['normal'][0][3], 10)  # white 4%
+        self.assertIsNone(tvsync_gui.STYLES['ghost']['normal'][1])
+        self.assertIsNone(tvsync_gui.STYLES['plain']['normal'][1])
+        self.assertIsNone(tvsync_gui.STYLES['plain']['normal'][2])  # 纯平无 top_hl
+        self.assertIsNone(tvsync_gui.STYLES['plain']['normal'][3])  # 纯平无 bot_hl
+
+        # 验证 _render_status 不把二级状态整行染成红/黄
+        fake_app = types.SimpleNamespace(
+            status_tid=9, _raw_status='播放中 · 00:52 / 41:00', _on=True,
+            power_timer_at=time.time() + 600, power_after_ep=False,
+            pause_timer_at=time.time() + 300, pause_after_ep=False,
+            _timer_summary=lambda now=None: '10:00 后关机',
+            status=types.SimpleNamespace(set=lambda _t: None),
+            cv=mock.MagicMock(),
+        )
+        tvsync_gui.App._render_status(fake_app)
+        fake_app.cv.itemconfig.assert_called_with(9, fill=tvsync_gui.DIM)
 
         hl_surf = tvsync_gui.surface_png(
             120, 40, 14, 14, (255, 255, 255, 19),
             top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13),
         )
         self.assertTrue(hl_surf.startswith(png_sig))
-        self.assertEqual(tvsync_gui.QUOTA_OK, '#73F94C')
-        self.assertEqual(tvsync_gui.QUOTA_WARN, '#FFCC00')
-        self.assertEqual(tvsync_gui.QUOTA_CRIT, '#FF453A')
 
     def test_gui_stream_and_virtual_bounds(self):
         q = queue.Queue()
@@ -1325,7 +1371,7 @@ class TestGuiV15Redesign(unittest.TestCase):
                     tvsync.save_cfg({'cast_preset': 'smooth'})
                     app._sync_perf_btn()
                     self.assertEqual(app.perf_btn.cget('text'), '性能')
-                    self.assertEqual(app.perf_btn.style, 'ghost')
+                    self.assertEqual(app.perf_btn.style, 'plain')
                     app.toggle_cast_perf()
                     self.assertEqual(app.perf_btn.style, 'perf')
                     self.assertEqual(tvsync.load_cfg().get('cast_preset'), 'perf')
@@ -1334,7 +1380,7 @@ class TestGuiV15Redesign(unittest.TestCase):
                     app._busy(False)
                     self.assertEqual(app.perf_btn.state(), 'normal')
                     app.toggle_cast_perf()
-                    self.assertEqual(app.perf_btn.style, 'ghost')
+                    self.assertEqual(app.perf_btn.style, 'plain')
                     self.assertEqual(tvsync.load_cfg().get('cast_preset'), 'smooth')
                 finally:
                     tvsync.CFG_PATH = orig_cfg

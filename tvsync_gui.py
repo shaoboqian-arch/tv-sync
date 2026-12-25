@@ -57,11 +57,18 @@ DEFAULT_ARGS = dict(video=None, size='480x270', unmute=False, offset=None, tv=No
                     debug=False, exit_after=0, console=False)
 
 KEY = '#000000'  # 透明色：画成这个颜色的像素完全透明（只在遥控器四个圆角之外）
-TEXT, DIM, DIMMER = '#FFFFFF', '#999999', '#757575'  # 白阶文字：#FFF / white 60% / white 46%
-QUOTA_OK, QUOTA_WARN, QUOTA_CRIT = '#73F94C', '#FFCC00', '#FF453A'  # v3.1 三段语义风险色（Windows 默认）
+TEXT = '#FFFFFF'  # 主标题 / 主数值 / 选中态
+TEXT_HEADING = '#E0E0E0'  # white 88%：常态模式行与区块标题
+TEXT_CHROME = '#DBDBDB'  # white 86%：顶栏/底栏清透玻璃按钮文字
+TEXT_PILL = '#BDBDBD'  # white 74%：未选中纯平胶囊文字
+DIM, DIMMER = '#999999', '#757575'  # white 60% / white 46%
+TEXT_MUTED = '#7D7D7D'  # IslandTextPalette.muted：禁用态中性文字
+TEXT_CHROME_DIS = '#858585'  # 约 white 52%：禁用态清透玻璃按钮文字（保证透景底可读）
+QUOTA_OK, QUOTA_WARN, QUOTA_CRIT = '#73F94C', '#FFCC00', '#FF453A'  # v3.2 三段语义风险色（Windows 默认）
+STATUS_DONE = '#57D98F'  # v3.2 build.6 任务流「完成 / 锁步就绪」状态色
 TRACK_COLOR = '#525252'  # 分段进度条余量段 white 32%
-ACCENT = QUOTA_OK  # 正在进行的状态竖条与自动锁步指示
-RED, RED_LIGHT, RED_DIM = QUOTA_CRIT, '#FF6E66', '#985855'  # 「停止」文字：危险红阶
+ACCENT = TEXT  # 正在进行的状态竖条回归单色白阶
+RED, RED_LIGHT, RED_DIM = QUOTA_CRIT, '#FF6E66', TEXT_MUTED  # 「停止」文字：启用红 / 禁用中性灰
 FAMILY = 'Microsoft YaHei UI'
 RIM = (255, 255, 255)  # 液态玻璃边缘微折射高光基准
 
@@ -83,40 +90,40 @@ def _flat_style(normal_fill, normal_edge, pressed_fill, pressed_edge, disabled_f
 
 
 STYLES = {
-    # 纯平胶囊：常态 white 7% / hover white 16% / 无全周粗边框
+    # 纯平胶囊（.lg-pill）：常态 white 7% / hover white 16% / pressed white 20% / 无边框无微高光
     'plain': _flat_style((255, 255, 255, 18), None,
                          (255, 255, 255, 41), None,
                          (255, 255, 255, 10), None),
-    # 播控格纯平胶囊：常态 white 7.5% + 顶白 12% 底白 5% 微高光 / 按下 white 16%
+    # 播控格白阶玻璃卡（.lg-card）：常态 white 7.5% + 顶白 12% 底白 5% 微高光 / 按下 white 16%
     'pad': _flat_style((255, 255, 255, 19), None,
                        (255, 255, 255, 41), None,
                        (255, 255, 255, 10), None,
                        normal_top_hl=(255, 255, 255, 31), normal_bot_hl=(255, 255, 255, 13),
                        pressed_top_hl=(255, 255, 255, 56), pressed_bot_hl=(255, 255, 255, 22)),
-    # 清透玻璃胶囊按钮（顶栏 / 工具栏 .lg-chrome-btn）：white 5% + 顶 22% / 底 18% 微高光
-    'ghost': _flat_style((255, 255, 255, 13), None,
+    # 清透玻璃胶囊按钮（顶栏 / 工具栏 .lg-chrome-btn）：white 4% + 顶 22% / 底 18% 微高光
+    'ghost': _flat_style((255, 255, 255, 10), None,
                          (255, 255, 255, 41), None,
-                         (255, 255, 255, 8), None,
+                         (255, 255, 255, 6), None,
                          normal_top_hl=(255, 255, 255, 56), normal_bot_hl=(255, 255, 255, 46),
                          pressed_top_hl=(255, 255, 255, 72), pressed_bot_hl=(255, 255, 255, 46)),
-    # 主暂停/继续胶囊：高阶白玻璃（white 20% + 顶 30% 微高光，单色克制不添饱和蓝块）
-    'primary': _flat_style((255, 255, 255, 48), None,
-                           (255, 255, 255, 68), None,
+    # 主暂停/继续胶囊：高阶白玻璃（white 22% + 顶 30% 微高光，单色克制不添饱和蓝块）
+    'primary': _flat_style((255, 255, 255, 56), None,
+                           (255, 255, 255, 72), None,
                            (255, 255, 255, 18), None,
                            normal_top_hl=(255, 255, 255, 76), normal_bot_hl=(255, 255, 255, 26),
                            pressed_top_hl=(255, 255, 255, 96), pressed_bot_hl=(255, 255, 255, 34)),
-    # 静音激活态：语义危险红 #FF453A
-    'muted': _flat_style((0xFF, 0x45, 0x3A, 56), None,
-                         (0xFF, 0x45, 0x3A, 82), None,
-                         (0xFF, 0x45, 0x3A, 32), None,
-                         normal_top_hl=(0xFF, 0x7A, 0x72, 160), normal_bot_hl=(0xFF, 0x45, 0x3A, 90),
-                         pressed_top_hl=(0xFF, 0x8F, 0x88, 185), pressed_bot_hl=(0xFF, 0x45, 0x3A, 110)),
-    # 性能模式激活态：语义预警黄 #FFCC00
-    'perf': _flat_style((0xFF, 0xCC, 0x00, 44), None,
-                        (0xFF, 0xCC, 0x00, 68), None,
-                        (0xFF, 0xCC, 0x00, 24), None,
-                        normal_top_hl=(0xFF, 0xD9, 0x4D, 150), normal_bot_hl=(0xFF, 0xCC, 0x00, 82),
-                        pressed_top_hl=(0xFF, 0xE2, 0x70, 175), pressed_bot_hl=(0xFF, 0xCC, 0x00, 100)),
+    # 静音激活态：语义危险红 #FF453A（无全周边框）
+    'muted': _flat_style((0xFF, 0x45, 0x3A, 48), None,
+                         (0xFF, 0x45, 0x3A, 74), None,
+                         (0xFF, 0x45, 0x3A, 26), None,
+                         normal_top_hl=(0xFF, 0x7A, 0x72, 120), normal_bot_hl=(0xFF, 0x45, 0x3A, 60),
+                         pressed_top_hl=(0xFF, 0x8F, 0x88, 150), pressed_bot_hl=(0xFF, 0x45, 0x3A, 80)),
+    # 性能模式激活态：语义预警黄 #FFCC00（克制半透明底，无全周边框）
+    'perf': _flat_style((0xFF, 0xCC, 0x00, 28), None,
+                        (0xFF, 0xCC, 0x00, 48), None,
+                        (0xFF, 0xCC, 0x00, 18), None,
+                        normal_top_hl=(0xFF, 0xD9, 0x4D, 80), normal_bot_hl=(0xFF, 0xCC, 0x00, 40),
+                        pressed_top_hl=(0xFF, 0xE2, 0x70, 110), pressed_bot_hl=(0xFF, 0xCC, 0x00, 55)),
     # 关机两下确认：高警危险红 #FF453A
     'danger': _flat_style((0xFF, 0x45, 0x3A, 128), None,
                           (0xFF, 0x45, 0x3A, 165), None,
@@ -229,27 +236,40 @@ def _blur(plane, w, h, r, passes=2):
     return plane
 
 
-def liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18):
-    """《用量统计面板 · 设计语言拆解》v3.1：24 阶 smoothstep 上黑下透黑色遮罩不透明度。"""
-    y = min(max(float(y_norm), 0.0), 1.0)
+def liquid_glass_shade_stops(degree=0.45, floor=0.18):
+    """《用量统计面板 · 设计语言拆解》v3.2（公式真源 v0.9.9-build.4）：27 个色标节点（含 24 阶 smoothstep）。"""
     d = min(max(float(degree), 0.2), 0.8)
     fl = min(max(float(floor), 0.0), 0.55)
     u = (0.8 - d) / 0.6
     black_end = 0.06 + (u ** 1.35) * 0.64
     fade_end = 0.68 + u * 0.30
     exp = 2.0 - u * 0.6
-    if y <= black_end:
-        return 1.0
-    if y >= fade_end:
-        return fl
-    t = (y - black_end) / max(fade_end - black_end, 1e-6)
-    step_t = round(t * 23.0) / 23.0
-    s = step_t * step_t * (3.0 - 2.0 * step_t)
-    return fl + (1.0 - fl) * ((1.0 - s) ** exp)
+    stops = [(0.0, 1.0), (black_end, 1.0)]
+    span = max(fade_end - black_end, 1e-6)
+    for k in range(1, 25):
+        t = k / 24.0
+        s = t * t * (3.0 - 2.0 * t)
+        op = fl + (1.0 - fl) * ((1.0 - s) ** exp)
+        stops.append((black_end + t * span, op))
+    stops.append((1.0, fl))
+    return stops
+
+
+def liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18):
+    """《用量统计面板 · 设计语言拆解》v3.2：24 阶色标分段线性插值，平滑过渡无横纹。"""
+    y = min(max(float(y_norm), 0.0), 1.0)
+    stops = liquid_glass_shade_stops(degree=degree, floor=floor)
+    if y <= stops[0][0]:
+        return stops[0][1]
+    for (p0, o0), (p1, o1) in zip(stops, stops[1:]):
+        if y <= p1:
+            t = (y - p0) / max(p1 - p0, 1e-9)
+            return o0 + (o1 - o0) * t
+    return stops[-1][1]
 
 
 def frost_photo(root, x, y, w, h):
-    """把屏幕上以 (x, y, w, h) 为中心的一块抓下来，按 v3.1 液态玻璃公式生成上黑下透底图。"""
+    """把屏幕上以 (x, y, w, h) 为中心的一块抓下来，按 v3.2 液态玻璃公式生成上黑下透底图。"""
     EW, EH = w + 2 * FROST_PAD, h + 2 * FROST_PAD
     qw, qh = max(EW // 4, 1), max(EH // 4, 1)
     sdc = _user.GetDC(None)
@@ -278,17 +298,17 @@ def frost_photo(root, x, y, w, h):
         planes.append(bytearray(b''.join(buf[row * stride + c:row * stride + qw * 3:3] for row in range(qh))))
     planes = [_blur(p, qw, qh, 4, passes=2) for p in planes]
 
-    # 按 24 阶 smoothstep 上黑下透叠加：顶部 0~36.9% 纯黑 #030303，底部平稳透出 18% 晕染下的背景色偏
+    # 按 v3.2 24 阶 smoothstep（线性插值无横纹）+ saturate(150%) 合成：顶部纯黑 #030303，底部柔和透景
     pad_q = max(FROST_PAD / max(EH, 1), 0.0)
     win_frac = max(h / max(EH, 1), 1e-4)
-    sat = 1.40
+    sat = 1.50
     rows = []
     p_r, p_g, p_b = planes
     for row in range(qh):
         y_norm = ((row + 0.5) / qh - pad_q) / win_frac
         black_op = liquid_glass_shade_opacity(y_norm, degree=0.45, floor=0.18)
-        bg_gain = (1.0 - black_op) * 0.58
-        base_v = 3.0 * black_op + 10.0 * (1.0 - black_op)
+        bg_gain = (1.0 - black_op) * 0.72
+        base_v = 3.0 * black_op
         rgba = bytearray(qw * 4)
         base_idx = row * qw
         for col in range(qw):
@@ -309,7 +329,7 @@ def frost_photo(root, x, y, w, h):
 
 
 def mask_png(w, h, radius):
-    """全尺寸液态玻璃蒙版：圆角外全透明，取消四周粗边框，仅留顶/底极轻光学边缘折射。"""
+    """全尺寸液态玻璃蒙版：圆角外全透明，垂直侧边 zero border，仅顶/底圆角弧段保留极轻光学折射。"""
     rows = []
     for y in range(h):
         qy = abs(y + 0.5 - h / 2) - (h / 2 - radius)
@@ -317,13 +337,13 @@ def mask_png(w, h, radius):
         half = w / 2 - radius + ext
         xa, xb = max(w / 2 - half, 0.0), min(w / 2 + half, float(w))
         li, ri = int(xa), int(xb)
-        # 顶缘微高光 20% -> 侧腰衰减至 4% -> 底缘微折射 11%
+        # 顶缘弧段 white 22% -> 0，垂直侧边严格为 0，底缘弧段 0 -> white 12%
         if y < radius:
-            rim_a = 12 + round(38 * (1.0 - y / max(radius, 1)))
-        elif y > h - radius:
-            rim_a = 12 + round(18 * (1.0 - (h - 1 - y) / max(radius, 1)))
+            rim_a = round(56 * (1.0 - y / max(radius, 1)))
+        elif y >= h - radius:
+            rim_a = round(31 * (1.0 - (h - 1 - y) / max(radius, 1)))
         else:
-            rim_a = 10
+            rim_a = 0
         edge_l = bytes((RIM[0], RIM[1], RIM[2], round(rim_a * min(li + 1 - xa, 1.0))))
         if ri <= li:
             row = (b'\x00\x00\x00\xff' * li
@@ -733,6 +753,12 @@ class Key:
         if self.tid is not None:
             if state in self.fills:
                 self.app.cv.itemconfig(self.tid, fill=self.fills[state])
+            elif self.style == 'ghost':
+                fg = TEXT_CHROME_DIS if state == 'disabled' else (TEXT if state == 'pressed' else TEXT_CHROME)
+                self.app.cv.itemconfig(self.tid, fill=fg)
+            elif self.style == 'plain':
+                fg = DIMMER if state == 'disabled' else (TEXT if state == 'pressed' else TEXT_PILL)
+                self.app.cv.itemconfig(self.tid, fill=fg)
             else:
                 self.app.cv.itemconfig(self.tid, fill=DIMMER if state == 'disabled' else TEXT)
 
@@ -882,11 +908,11 @@ class Row:
             c.itemconfig(self.tile_iid, image=self.tile_imgs[tk_key])
         c.itemconfig(self.icon_iid, image=self.icons['accent' if self.active else 'dimmer' if dim
                                                    else 'text' if live and self.hover else 'dim'][self.icon])
-        c.itemconfig(self.tid, fill=DIM if dim else TEXT)
+        c.itemconfig(self.tid, fill=DIMMER if dim else (TEXT if (self.active or (live and self.hover)) else TEXT_HEADING))
         if self.nid is not None:
             c.itemconfig(self.nid, fill=DIMMER if dim else DIM)
         if self.badge_tid is not None:
-            c.itemconfig(self.badge_tid, fill=DIMMER if dim else (TEXT if self.active else DIM))
+            c.itemconfig(self.badge_tid, fill=DIMMER if dim else (TEXT if self.active else TEXT_PILL))
 
     def set_badge(self, text):
         if self.badge_tid is not None:
@@ -1130,13 +1156,11 @@ class App:
         pill_w = (inner - u(6)) // 2
         self._timer_pill_w = pill_w
         self._imgs['pill_pause'] = tk.PhotoImage(
-            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0xFF, 0xCC, 0x00, 32),
-                             top_hl=(0xFF, 0xD9, 0x4D, 110), bot_hl=(0xFF, 0xCC, 0x00, 55)),
+            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0xFF, 0xCC, 0x00, 26)),
             format='png',
         )
         self._imgs['pill_power'] = tk.PhotoImage(
-            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0xFF, 0x45, 0x3A, 34),
-                             top_hl=(0xFF, 0x7A, 0x72, 120), bot_hl=(0xFF, 0x45, 0x3A, 60)),
+            data=surface_png(pill_w, pill_h, pill_h / 2, pill_h / 2, (0xFF, 0x45, 0x3A, 26)),
             format='png',
         )
         self._pause_pill = (
@@ -1211,14 +1235,14 @@ class App:
             lambda: '音量 %s（方向键 ↑）' % (self._vol if self._vol is not None else '—') if self._on else '启动任一模式后可用'
         )
 
-        self.seek_back_key = Key(self, side, y, w_seek, h1, u(13), '10 秒 ←', lambda: self.send('LEFT'),
+        self.seek_back_key = Key(self, side, y, w_seek, h1, u(14), '10 秒 ←', lambda: self.send('LEFT'),
                                  style='pad', icon_images=self._deck_icons['seek_back'], sub_text='10',
                                  sub_font=self.f(7.0, True), tooltip=tip_back)
         self.pause_key = Key(self, side + w_seek + gap, y, w_pause, h1, u(14), '暂停\n继续',
                              lambda: self.send(' '), style='primary',
                              icon_images=self._deck_icons['play_pause'], on_menu=self._show_pause_menu,
                              tooltip=tip_pause, allow_menu_disabled=True, dot_color=QUOTA_WARN)
-        self.seek_fwd_key = Key(self, side + w_seek + gap + w_pause + gap, y, w_seek, h1, u(13), '→ 10 秒',
+        self.seek_fwd_key = Key(self, side + w_seek + gap + w_pause + gap, y, w_seek, h1, u(14), '→ 10 秒',
                                 lambda: self.send('RIGHT'), style='pad',
                                 icon_images=self._deck_icons['seek_fwd'], sub_text='10',
                                 sub_font=self.f(7.0, True), tooltip=tip_fwd)
@@ -1295,12 +1319,12 @@ class App:
                       for name, color in (('dim', DIM), ('text', TEXT), ('accent', ACCENT), ('dimmer', DIMMER))}
         tsz = u(30)
         self._tile_imgs = {
-            'normal': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 20),
-                                                     top_hl=(255, 255, 255, 34), bot_hl=(255, 255, 255, 14)), format='png'),
+            'normal': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 19),
+                                                     top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13)), format='png'),
             'hover': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 41),
                                                     top_hl=(255, 255, 255, 64), bot_hl=(255, 255, 255, 22)), format='png'),
-            'active': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (0x73, 0xF9, 0x4C, 34),
-                                                     top_hl=(0x73, 0xF9, 0x4C, 120), bot_hl=(0x73, 0xF9, 0x4C, 45)), format='png'),
+            'active': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 56),
+                                                     top_hl=(255, 255, 255, 76), bot_hl=(255, 255, 255, 26)), format='png'),
             'dim': tk.PhotoImage(data=surface_png(tsz, tsz, u(9), u(9), (255, 255, 255, 10)), format='png'),
         }
         self.list_top, self.row_h, self.side = y, rh, side
@@ -1331,7 +1355,7 @@ class App:
             ('电视镜像', 'mirror', self.start_mirror, None, None, tip_mirror),
             ('电脑投屏', 'cast', self.open_cast_panel, self._show_cast_menu, cast_badge, tip_cast),
         )
-        alpha_map = {0: 0, 12: 36, 20: 41, 22: 48, 32: 51, 34: 56}
+        alpha_map = {0: 0, 12: 56, 20: 41, 22: 56, 32: 51, 34: 64}
         for i, (title, kind, cmd, menu_cb, badge_txt, tip_spec) in enumerate(items):
             hh = rh
             overlays = {lvl: tk.PhotoImage(data=surface_png(gw, hh, gr if i == 0 else 0,
@@ -1357,16 +1381,16 @@ class App:
         self.bar_iid = cv.create_image(side + u(5), y, anchor='nw', image=self._imgs['bar'], state='hidden')
         y += gh + u(7)
 
-        # 停止：白阶玻璃底（border: 0 + 微高光）、危险红字
+        # 停止：白阶玻璃全胶囊（border: 0 + 微高光）、启用危险红 / 禁用中性灰
         sh = u(30)
         stop_imgs = {
-            'normal': tk.PhotoImage(data=surface_png(inner, sh, u(12), u(12), (255, 255, 255, 19),
+            'normal': tk.PhotoImage(data=surface_png(inner, sh, sh / 2, sh / 2, (255, 255, 255, 19),
                                                      top_hl=(255, 255, 255, 31), bot_hl=(255, 255, 255, 13)), format='png'),
-            'pressed': tk.PhotoImage(data=surface_png(inner, sh, u(12), u(12), (255, 255, 255, 41),
+            'pressed': tk.PhotoImage(data=surface_png(inner, sh, sh / 2, sh / 2, (255, 255, 255, 41),
                                                       top_hl=(255, 255, 255, 56), bot_hl=(255, 255, 255, 22)), format='png'),
-            'disabled': tk.PhotoImage(data=surface_png(inner, sh, u(12), u(12), (255, 255, 255, 10)), format='png'),
+            'disabled': tk.PhotoImage(data=surface_png(inner, sh, sh / 2, sh / 2, (255, 255, 255, 10)), format='png'),
         }
-        self.stop_btn = Key(self, side, y, inner, sh, u(12), '■  停止并结束', self.stop, fnt=self.f(12),
+        self.stop_btn = Key(self, side, y, inner, sh, sh / 2, '■  停止并结束', self.stop, fnt=self.f(12),
                             images=stop_imgs, fills={'normal': RED, 'pressed': RED_LIGHT, 'disabled': RED_DIM})
         self.controls.append(self.stop_btn)
         y += sh + u(8)
@@ -1594,7 +1618,7 @@ class App:
         self.sound_btn.config(text='小窗声音：开' if not self.muted else '小窗声音：关')
         if hasattr(self, 'sync_dot_iid'):
             syncing = bool(on and self.active_row == 0)
-            self.cv.itemconfig(self.sync_dot_iid, fill=QUOTA_OK if syncing else TRACK_COLOR)
+            self.cv.itemconfig(self.sync_dot_iid, fill=STATUS_DONE if syncing else TRACK_COLOR)
             self.cv.itemconfig(self.sync_badge_tid, text='自动锁步中' if syncing else '后台自动对齐')
         self._render_vol_bar()
 
@@ -2319,9 +2343,7 @@ class App:
         else:
             self.status.set('')
         if hasattr(self, 'status_tid'):
-            has_pow = self.power_timer_at is not None or self.power_after_ep
-            has_pau = self.pause_timer_at is not None or self.pause_after_ep
-            self.cv.itemconfig(self.status_tid, fill=QUOTA_CRIT if has_pow else QUOTA_WARN if has_pau else DIM)
+            self.cv.itemconfig(self.status_tid, fill=DIM)
         if hasattr(self, '_update_timer_dots'):
             self._update_timer_dots()
         if hasattr(self, '_render_timer_pills'):
@@ -2854,7 +2876,7 @@ class App:
         if not hasattr(self, 'perf_btn'):
             return
         on = self._is_cast_perf()
-        self.perf_btn.config(text='性能' if on else '性能', style='perf' if on else 'ghost')
+        self.perf_btn.config(text='性能', style='perf' if on else 'plain')
 
     def toggle_cast_perf(self):
         """主界面「性能」一键开关：在标准兼容画质与性能拉满档位之间快速切换。"""
