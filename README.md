@@ -6,7 +6,7 @@
 
 投播 · 电视镜像 · 电脑投屏 · 遥控 · 弹幕
 
-![Version](https://img.shields.io/badge/version-V1.5.3-19c8b9.svg)
+![Version](https://img.shields.io/badge/version-V1.5.4-19c8b9.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows-brightgreen.svg)
 ![TV](https://img.shields.io/badge/TV-%E6%B5%B7%E4%BF%A1%20VIDAA%20Android%209-orange.svg)
 ![Python](https://img.shields.io/badge/Python-3.13-3776ab.svg)
@@ -17,7 +17,7 @@
 
 ## 项目简介
 
-在 Windows + 海信 VIDAA 电视（Android 9）上开发并实测，当前版本 **V1.5.3**。
+在 Windows + 海信 VIDAA 电视（Android 9）上开发并实测，当前版本 **V1.5.4**。
 
 | 空闲 | 投播进行中 |
 | --- | --- |
@@ -51,7 +51,7 @@
 
 遥控器顶栏「连接」可打开「电视连接中心」，支持多网卡 SSDP + ARP + 高并发端口探测极速扫描同网段电视、5 项联机体检、DHCP 换 IP 后按 MAC 自动重定位、以及生成/导入 `tvsync://tv?...` 快速连接码；同时适配 PyInstaller 封装打包。
 
-### 🎛️ 遥控电视 & 定时暂停/定时关机（V1.5.3 液态玻璃重塑）
+### 🎛️ 遥控电视 & 定时暂停/定时关机（V1.5.4 实时液态玻璃）
 
 主界面遵循深色液态玻璃视觉基线（`24` 阶 smoothstep 上黑下透背景遮罩、18px 光学微折射浮窗轮廓、纯白透明度阶梯玻璃卡片、`#73F94C / #FFCC00 / #FF453A` 三段语义色、`6px` 分段式真实音量进度条）：包含横排媒控舱（快退 10 秒 / 暂停继续 / 快进 10 秒）、音量控制行（静音图标 / 音量− / 分段音量条 / 音量+）、后台自动对齐状态、3 行极简模式入口（`投播` / `电视镜像` / `电脑投屏`，行内右侧自带「性能」一键开关胶囊）与悬浮说明；右键或长按 0.4 秒「暂停/继续」或「关机」可设定时并弹出双色语义倒计时胶囊；仅开启「电视镜像」时解锁底部「电视键▾」（方向/确认/返回/主页/菜单/信号源），避免无画面时盲操。
 
